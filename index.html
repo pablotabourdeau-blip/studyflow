@@ -61,6 +61,26 @@ if(!localStorage.getItem(examSeedKey)){
  for(const [date,subjectName,title] of examSpecs){const sub=data.subjects.find(s=>s.name===subjectName);if(sub&&!data.tasks.some(t=>t.type==="exam"&&t.date===date&&t.subjectId===sub.id))data.tasks.push({id:crypto.randomUUID(),title,subjectId:sub.id,date,type:"exam",done:false})}
  localStorage.setItem(examSeedKey,"1");
 }
+const januaryExamSeedKey="studyflow-exams-2027-jan-v1";
+if(!localStorage.getItem(januaryExamSeedKey)){
+ const januaryExamSpecs=[
+  ["2027-01-11","Tecnologia i Enginyeria","Examen de Tecnologia · 9:15–10:15"],
+  ["2027-01-12","Física 1r Batx","Examen de FQ (Física i Química) · 10:15–11:15"],
+  ["2027-01-13","Filosofia 1r Batx B","Examen de Filosofia · 10:15–11:15"],
+  ["2027-01-14","Física 1r Batx","Examen de Física · 8:15–9:15"],
+  ["2027-01-15","Català 1r Batx B","Examen de Català · 11:30–12:30"],
+  ["2027-01-18","English 26-27 Batx1B","Examen d'Anglès · 8:15–9:15"],
+  ["2027-01-18","Mates 1r Batx 26-27","Examen de Matemàtiques · 10:15–11:15"],
+  ["2027-01-19","Llengua i literatura castellana","Examen de Castellà · 8:15–9:15"]
+ ];
+ for(const [date,subjectName,title] of januaryExamSpecs){
+  const sub=data.subjects.find(s=>s.name===subjectName);
+  if(sub&&!data.tasks.some(t=>t.type==="exam"&&t.date===date&&t.subjectId===sub.id)){
+   data.tasks.push({id:crypto.randomUUID(),title,subjectId:sub.id,date,type:"exam",done:false});
+  }
+ }
+ localStorage.setItem(januaryExamSeedKey,"1");
+}
 localStorage.setItem(KEY,JSON.stringify(data));
 let page=['dashboard','tasks','subjects','calendar'].includes(localStorage.getItem(HOME_PAGE))?localStorage.getItem(HOME_PAGE):'dashboard',editId=null,month=new Date(today.getFullYear(),today.getMonth(),1),taskFilter='all';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
