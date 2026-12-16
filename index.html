@@ -38,7 +38,8 @@ function applyTheme(theme,persist=true){const next=theme==='dark'?'dark':'light'
 function translateMarkup(html){let out=html;const dict=translations[language]||{};for(const [a,b] of Object.entries(dict)){if(a && a!==b)out=out.split(a).join(b)}return out;}
 const palette=['#7667e8','#e29b54','#4da98b','#d66c88','#5598c9','#9b75bd','#8e9b50'];
 const today=new Date();today.setHours(0,0,0,0);const iso=d=>{let x=new Date(d);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`};
-let data=JSON.parse(localStorage.getItem(KEY)||'null')||{subjects:["Treball de Recerca 26-27","Tutoria Batx1","English 26-27 Batx1B","Filosofia 1r Batx B","Llengua i literatura castellana","Llengües +","Català 1r Batx B","Mates 1r Batx 26-27","Física 1r Batx","Tecnologia i Enginyeria","Química 1BTX 2027","Educació Física 1r BTX B"].map((name,i)=>({id:crypto.randomUUID(),name,color:palette[i%palette.length]})),tasks:[]};
+let data=JSON.parse(localStorage.getItem(KEY)||'null')||{subjects:["Treball de Recerca 26-27","Tutoria Batx1","English 26-27 Batx1B","Filosofia 1r Batx B","Llengua i literatura castellana","Llengües +","Català 1r Batx B","Mates 1r Batx 26-27","Física 1r Batx","Tecnologia i Enginyeria","Química 1BTX 2027","Educació Física 1r BTX B"].map((name,i)=>({id:crypto.randomUUID(),name,color:palette[i%palette.length]})),tasks:[],events:[]};
+data.events=Array.isArray(data.events)?data.events:[];
 const courseNames=["Treball de Recerca 26-27","Tutoria Batx1","English 26-27 Batx1B","Filosofia 1r Batx B","Llengua i literatura castellana","Llengües +","Català 1r Batx B","Mates 1r Batx 26-27","Física 1r Batx","Tecnologia i Enginyeria","Química 1BTX 2027","Educació Física 1r BTX B","DUAL"];
 const legacyMap={"Mathematics":"Mates 1r Batx 26-27","Physics & Chemistry":"Física 1r Batx","English":"English 26-27 Batx1B","Catalan":"Català 1r Batx B","Spanish":"Llengua i literatura castellana"};
 const legacyNames=new Set(["Mathematics","Physics & Chemistry","History","English","Catalan","Spanish","Biology"]);
@@ -100,6 +101,23 @@ if(!localStorage.getItem(mathsDeliverySeedKey)){
   }
  }
  localStorage.setItem(mathsDeliverySeedKey,"1");
+}
+const trDeliverySeedKey="studyflow-tr-question-state-delivery-v1";
+if(!localStorage.getItem(trDeliverySeedKey)){
+ const trSubject=data.subjects.find(s=>s.name==="Treball de Recerca 26-27");
+ if(trSubject&&!data.tasks.some(t=>t.subjectId===trSubject.id&&t.title==='Lliurament document "Estat de la qüestió" del TR')){
+  data.tasks.push({id:crypto.randomUUID(),title:'Lliurament document "Estat de la qüestió" del TR',subjectId:trSubject.id,date:"2027-01-25",type:"delivery",done:false});
+ }
+ localStorage.setItem(trDeliverySeedKey,"1");
+}
+const schoolEventsSeedKey="studyflow-school-events-2027-v1";
+if(!localStorage.getItem(schoolEventsSeedKey)){
+ const schoolEvents=[
+  {id:crypto.randomUUID(),title:"Intercanvi EUA · Ve la Lena dels EUA (12–21 feb.)",startDate:"2027-02-12",endDate:"2027-02-21",type:"event"},
+  {id:crypto.randomUUID(),title:"Saló de l'Ensenyament",startDate:"2027-03-12",endDate:"2027-03-12",type:"event"}
+ ];
+ for(const event of schoolEvents){if(!data.events.some(e=>e.title===event.title&&e.startDate===event.startDate))data.events.push(event)}
+ localStorage.setItem(schoolEventsSeedKey,"1");
 }
 localStorage.setItem(KEY,JSON.stringify(data));
 let page=['dashboard','tasks','subjects','calendar'].includes(localStorage.getItem(HOME_PAGE))?localStorage.getItem(HOME_PAGE):'dashboard',editId=null,month=new Date(today.getFullYear(),today.getMonth(),1),taskFilter='all';
