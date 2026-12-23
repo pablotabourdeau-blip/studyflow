@@ -376,16 +376,18 @@ function save(){saveLocalOnly();if(!cloudApplying)queueCloudSave()}function subj
 function setPage(p){page=p;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('#settingsBtn').classList.toggle('active',p==='settings');render()}
 function updateHeader(){const day=new Intl.DateTimeFormat(language==='es'?'es-ES':language==='ca'?'ca-ES':'en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(today);$('#eyebrow').textContent=day.toUpperCase();const heads={dashboard:['Good to see you 👋','Here’s what’s happening with your studies.'],tasks:['Assignments','Keep track of everything you need to get done.'],subjects:['Your subjects','See how you’re progressing in each subject.'],calendar:['Calendar','Your exams and deadlines, all in one place.'],exams:['Exams','Review your upcoming exams.'],settings:['Settings','Manage your StudyFlow preferences.']};$('#pagetitle').textContent=tr(heads[page][0]);$('#pagesub').textContent=tr(heads[page][1]);$('#addBtn').classList.toggle('hidden',page==='subjects'||page==='settings'||page==='exams');$('#addBtn').textContent=page==='calendar'?'＋ Add event':'＋ Add task'}
 function safeExternalUrl(value){try{const url=new URL(String(value||''));return ['https:','http:'].includes(url.protocol)?url.href:''}catch{return ''}}
+function safeExternalUrl(value){try{const url=new URL(String(value||''));return ['https:','http:'].includes(url.protocol)?url.href:''}catch{return ''}}
 function taskHtml(t){
  const s=subject(t.subjectId),personal=t.type==='personal';
  const subjectLabel=personal?tr('Personal'):s?esc(s.name):tr('No subject');
  const typeLabel=tr(personal?'Personal':t.type==='exam'?'Exam':t.type==='delivery'?'Delivery':t.type==='volunteer'?'Volunteer':'Homework');
  const link=safeExternalUrl(t.url),note=String(t.description||'').trim();
- return \`<div class="task \${t.done?'done':''} \${personal?'personal-task':''}" data-task-row="\${esc(t.id)}">
- <input type="checkbox" aria-label="\${tr('Complete task')}" data-check="\${esc(t.id)}" \${t.done?'checked':''}>
- <div class="taskinfo"><button type="button" class="taskname task-title-button" data-edit="\${esc(t.id)}" title="\${tr('Edit task details')}">\${esc(t.title||'Untitled task')}</button>
- <div class="taskmeta">\${subjectLabel} · \${fmt(t.date)}\${note?' · '+esc(note.slice(0,90))+(note.length>90?'…':''):''}</div>\${link?\`<a class="task-link" href="\${esc(link)}" target="_blank" rel="noopener noreferrer">\${tr('Open link')} ↗</a>\`:''}</div>
- <span class="pill">\${typeLabel}</span><div class="taskactions"><button class="smallbtn" data-edit="\${esc(t.id)}" title="\${tr('Edit')}">✎</button><button class="smallbtn" data-delete="\${esc(t.id)}" title="\${tr('Delete')}">×</button></div></div>\`;
+ return '<div class="task '+(t.done?'done':'')+' '+(personal?'personal-task':'')+'" data-task-row="'+esc(t.id)+'">'+
+ '<input type="checkbox" aria-label="'+tr('Complete task')+'" data-check="'+esc(t.id)+'" '+(t.done?'checked':'')+'>'+
+ '<div class="taskinfo"><button type="button" class="taskname task-title-button" data-edit="'+esc(t.id)+'" title="'+tr('Edit task details')+'">'+esc(t.title||'Untitled task')+'</button>'+
+ '<div class="taskmeta">'+subjectLabel+' · '+fmt(t.date)+(note?' · '+esc(note.slice(0,90))+(note.length>90?'…':''):'')+'</div>'+
+ (link?'<a class="task-link" href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">'+tr('Open link')+' ↗</a>':'')+
+ '</div><span class="pill">'+typeLabel+'</span><div class="taskactions"><button class="smallbtn" data-edit="'+esc(t.id)+'" title="'+tr('Edit')+'">✎</button><button class="smallbtn" data-delete="'+esc(t.id)+'" title="'+tr('Delete')+'">×</button></div></div>';
 }
 function stats(){const assignments=data.tasks.filter(t=>t&&t.type!=='exam'&&t.type!=='event'),open=assignments.filter(t=>!t.done),done=assignments.filter(t=>!!t.done),upcoming=open.filter(t=>t.date&&t.date>=iso(today)),overdue=open.filter(t=>t.date&&t.date<iso(today)),exams=data.tasks.filter(t=>t&&t.type==='exam'&&!t.done&&t.date&&t.date>=iso(today)).sort((a,b)=>a.date.localeCompare(b.date));return {open,done,upcoming,overdue,exams}}
 function dashboard(){
