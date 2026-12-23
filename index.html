@@ -22,7 +22,7 @@
 <script>
 const KEY='studyflow-v1-data',THEME='studyflow-theme',LANG='studyflow-language',WEEK_START='studyflow-week-start',HOME_PAGE='studyflow-home-page';
 // Firebase web configuration: replace these placeholders with the values from Firebase Console > Project settings > Your apps.
-const FIREBASE_CONFIG={apiKey:'PASTE_API_KEY',authDomain:'YOUR_PROJECT_ID.firebaseapp.com',projectId:'YOUR_PROJECT_ID',appId:'PASTE_APP_ID',messagingSenderId:'PASTE_SENDER_ID'};
+const FIREBASE_CONFIG={apiKey:'AIzaSyDgpyu3JHzCUvB5j02GArsNpd-p15vJPUk',authDomain:'studyflow-d34c6.firebaseapp.com',projectId:'studyflow-d34c6',storageBucket:'studyflow-d34c6.firebasestorage.app',messagingSenderId:'760821239267',appId:'1:760821239267:web:94e4ba5ac098dc2e7a24d6',measurementId:'G-G156J04K0Q'};
 const firebaseConfigured=Object.values(FIREBASE_CONFIG).every(v=>v&&!String(v).startsWith('PASTE_')&&!String(v).startsWith('YOUR_'));
 let cloudAuth=null,cloudDb=null,cloudUser=null,cloudDocRef=null,cloudUnsubscribe=null,cloudReady=false,cloudApplying=false,cloudSaveTimer=null,cloudState='notConfigured',cloudError='';
 let language=localStorage.getItem(LANG)||'en';
