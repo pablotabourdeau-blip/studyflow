@@ -219,6 +219,13 @@ textarea.field{font:inherit;line-height:1.5;resize:vertical;min-height:84px}
 .time-slot.half-hour{border-top:1px dashed color-mix(in srgb,var(--line) 72%,transparent)}
 .month-hint{padding:10px 0 0;color:var(--muted);font-size:10px}
 
+
+@media(max-width:620px){
+ .time-head,.time-allday{grid-template-columns:47px max-content}
+ .time-scroll{grid-template-columns:47px max-content}
+ .time-columns,.time-day-headings,.time-allday-columns{grid-template-columns:repeat(var(--day-count),112px)}
+}
+
 </style>
 </head>
 <body><div class="app">
