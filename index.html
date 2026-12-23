@@ -213,6 +213,7 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(102,88,232,.065),transpar
 .month-calendar{display:grid}
 @media(max-width:620px){.month-calendar{display:grid}}
 
+textarea.field{font:inherit;line-height:1.5;resize:vertical;min-height:84px}
 </style>
 </head>
 <body><div class="app">
@@ -382,7 +383,7 @@ function saveLocalOnly(){localStorage.setItem(KEY,JSON.stringify(data))}
 function save(){saveLocalOnly();if(!cloudApplying)queueCloudSave()}function subject(id){return data.subjects.find(s=>s.id===id)}function fmt(date,opts={day:'numeric',month:'short'}){if(!date)return tr('No due date');return new Date(date+'T12:00:00').toLocaleDateString(language==='es'?'es-ES':language==='ca'?'ca-ES':'en-GB',opts)}function toast(t){$('#toast').textContent=t;$('#toast').classList.add('show');setTimeout(()=>$('#toast').classList.remove('show'),1900)}
 function setPage(p){page=p;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('#settingsBtn').classList.toggle('active',p==='settings');render()}
 function updateHeader(){const day=new Intl.DateTimeFormat(language==='es'?'es-ES':language==='ca'?'ca-ES':'en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(today);$('#eyebrow').textContent=day.toUpperCase();const heads={dashboard:['Good to see you 👋','Here’s what’s happening with your studies.'],tasks:['Assignments','Keep track of everything you need to get done.'],subjects:['Your subjects','See how you’re progressing in each subject.'],calendar:['Calendar','Your exams and deadlines, all in one place.'],exams:['Exams','Review your upcoming exams.'],settings:['Settings','Manage your StudyFlow preferences.']};$('#pagetitle').textContent=tr(heads[page][0]);$('#pagesub').textContent=tr(heads[page][1]);$('#addBtn').classList.toggle('hidden',page==='subjects'||page==='settings'||page==='exams');$('#addBtn').textContent=page==='calendar'?'＋ Add event':'＋ Add task'}
-function safeExternalUrl(value){try{const url=new URL(String(value||''));return ['https:','http:'].includes(url.protocol)?url.href:''}catch{return ''}}
+function safeExternalUrl(value){const url=String(value||'').trim();return /^https?:\/\/[^\s\"'<>]+$/i.test(url)?url:''}
 function taskHtml(t){
  const s=subject(t.subjectId),personal=t.type==='personal';
  const subjectLabel=personal?tr('Personal'):s?esc(s.name):tr('No subject');
