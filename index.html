@@ -209,6 +209,10 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(102,88,232,.065),transpar
  #eventform .formgrid{grid-template-columns:1fr}
 }
 
+
+.month-calendar{display:grid}
+@media(max-width:620px){.month-calendar{display:grid}}
+
 </style>
 </head>
 <body><div class="app">
@@ -376,7 +380,6 @@ function save(){saveLocalOnly();if(!cloudApplying)queueCloudSave()}function subj
 function setPage(p){page=p;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('#settingsBtn').classList.toggle('active',p==='settings');render()}
 function updateHeader(){const day=new Intl.DateTimeFormat(language==='es'?'es-ES':language==='ca'?'ca-ES':'en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(today);$('#eyebrow').textContent=day.toUpperCase();const heads={dashboard:['Good to see you 👋','Here’s what’s happening with your studies.'],tasks:['Assignments','Keep track of everything you need to get done.'],subjects:['Your subjects','See how you’re progressing in each subject.'],calendar:['Calendar','Your exams and deadlines, all in one place.'],exams:['Exams','Review your upcoming exams.'],settings:['Settings','Manage your StudyFlow preferences.']};$('#pagetitle').textContent=tr(heads[page][0]);$('#pagesub').textContent=tr(heads[page][1]);$('#addBtn').classList.toggle('hidden',page==='subjects'||page==='settings'||page==='exams');$('#addBtn').textContent=page==='calendar'?'＋ Add event':'＋ Add task'}
 function safeExternalUrl(value){try{const url=new URL(String(value||''));return ['https:','http:'].includes(url.protocol)?url.href:''}catch{return ''}}
-function safeExternalUrl(value){try{const url=new URL(String(value||''));return ['https:','http:'].includes(url.protocol)?url.href:''}catch{return ''}}
 function taskHtml(t){
  const s=subject(t.subjectId),personal=t.type==='personal';
  const subjectLabel=personal?tr('Personal'):s?esc(s.name):tr('No subject');
@@ -503,51 +506,6 @@ function calendarPage(){
  const viewButtons=['day','week','month'].map(view=>'<button type="button" class="calendar-view-btn '+(calendarView===view?'active':'')+'" data-calendar-view="'+view+'">'+tr(view==='day'?'Day':view==='week'?'Week':'Month')+'</button>').join('');
  return '<div class="card calendar-card"><div class="calendar-toolbar"><div class="calendar-title-group"><div class="card-eyebrow">'+tr('PLANNING')+'</div><div class="monthlabel">'+viewLabel+'</div></div><div class="calendar-toolbar-actions"><button class="btn today-btn" type="button" data-calendar-today>'+tr('Today')+'</button><button class="btn iconbtn" id="prevMonth" aria-label="'+tr('Previous')+'">‹</button><button class="btn iconbtn" id="nextMonth" aria-label="'+tr('Next')+'">›</button><div class="calendar-view-switch">'+viewButtons+'</div></div></div>'+calendarContent+'<div class="calendar-legend"><span><i class="legend-dot homework-dot"></i>'+tr('Homework')+'</span><span><i class="legend-dot exam-dot"></i>'+tr('Exam')+'</span><span><i class="legend-dot delivery-dot"></i>'+tr('Delivery')+'</span><span><i class="legend-dot event-dot"></i>'+tr('Events')+'</span><span><i class="legend-dot personal-dot"></i>'+tr('Personal')+'</span></div></div>';
 }
- const y=month.getFullYear(),m=month.getMonth(),first=new Date(y,m,1),sundayStart=localStorage.getItem(WEEK_START)==='sunday';
- const offset=sundayStart?first.getDay():(first.getDay()+6)%7,days=new Date(y,m+1,0).getDate(),cells=Math.ceil((offset+days)/7)*7;
- let html='';
- for(let i=0;i<cells;i++){
-  const n=i-offset+1,date=n>0&&n<=days?iso(new Date(y,m,n)):null;
-  if(!date){html+='<div class="day empty-day"></div>';continue}
-  const weekday=new Date(date+'T12:00:00').getDay(),weekend=weekday===0||weekday===6;
-  const colIndex=sundayStart?weekday:(weekday+6)%7;
-  const taskEvents=data.tasks.filter(t=>t.date===date);
-  const schoolEvents=(data.events||[]).filter(event=>event.startDate<=date&&event.endDate>=date);
-  const taskMarkup=taskEvents.map(t=>`<div class="event ${t.type}" title="${esc(t.title)}">${esc(t.title)}</div>`).join('');
-  const schoolMarkup=schoolEvents.map(event=>{
-   const multi=event.startDate!==event.endDate;
-   const segmentStart=date===event.startDate||colIndex===0;
-   const segmentEnd=date===event.endDate||colIndex===6;
-   const classes=['event','school-event'];
-   if(multi)classes.push('event-range');
-   if(segmentStart)classes.push('range-start');
-   if(segmentEnd)classes.push('range-end');
-   const label=date===event.startDate?event.title:(colIndex===0&&multi?(event.title.includes('Lena')?'Lena · EUA':event.title):'');
-   const actions=date===event.startDate?`<span class="school-event-actions"><button type="button" class="event-action" data-event-edit="${esc(event.id)}" aria-label="${tr('Edit event')}" title="${tr('Edit event')}">✎</button><button type="button" class="event-action" data-event-delete="${esc(event.id)}" aria-label="${tr('Delete event')}" title="${tr('Delete event')}">×</button></span>`:'';
-   return `<div class="${classes.join(' ')}" title="${esc(event.title)}" aria-label="${esc(event.title)}"><span class="school-event-title">${label?esc(label):'&nbsp;'}</span>${actions}</div>`;
-  }).join('');
-  html+=`<div class="day ${date===iso(today)?'today':''} ${weekend?'weekend':''}"><div class="daynum">${n}</div>${taskMarkup}${schoolMarkup}</div>`;
- }
- const locale=language==='es'?'es-ES':language==='ca'?'ca-ES':'en-GB';
- const agendaDays=[];
- for(let day=1;day<=days;day++){
-  const date=iso(new Date(y,m,day));
-  const dayTasks=data.tasks.filter(t=>t.date===date);
-  const dayEvents=(data.events||[]).filter(event=>event.startDate<=date&&event.endDate>=date);
-  if(!dayTasks.length&&!dayEvents.length)continue;
-  const weekdayLabel=new Date(date+'T12:00:00').toLocaleDateString(locale,{weekday:'short'});
-  const taskMarkup=dayTasks.map(t=>taskHtml(t)).join('');
-  const eventMarkup=dayEvents.map(event=>`<div class="agenda-school"><span class="agenda-dot"></span><span class="agenda-school-title">${esc(event.title)}</span>${date===event.startDate?`<span class="school-event-actions"><button type="button" class="event-action" data-event-edit="${esc(event.id)}" aria-label="${tr('Edit event')}" title="${tr('Edit event')}">✎</button><button type="button" class="event-action" data-event-delete="${esc(event.id)}" aria-label="${tr('Delete event')}" title="${tr('Delete event')}">×</button></span>`:''}</div>`).join('');
-  agendaDays.push(`<div class="agenda-day"><div class="agenda-date"><span>${weekdayLabel}</span><strong>${day}</strong></div><div class="agenda-items">${taskMarkup}${eventMarkup}</div></div>`);
- }
- const mobileAgenda=agendaDays.length?agendaDays.join(''):`<div class="empty">${tr('No events this month')}</div>`;
- const headers=weekdays().map((day,index)=>{
-  const weekday=sundayStart?index:(index+1)%7,weekend=weekday===0||weekday===6;
-  return `<div class="dayname ${weekend?'weekend':''}">${day}</div>`;
- }).join('');
- const eventLegend=language==='es'?'Eventos':language==='ca'?'Esdeveniments':'Events';
- return `<div class="card"><div class="calendarhead"><div class="monthlabel">${month.toLocaleDateString(locale,{month:'long',year:'numeric'})}</div><div><button class="btn iconbtn" id="prevMonth">‹</button> <button class="btn iconbtn" id="nextMonth">›</button></div></div><div class="calendar">${headers}${html}</div><div class="mobile-agenda">${mobileAgenda}</div><div style="display:flex;gap:15px;flex-wrap:wrap;margin-top:14px;color:var(--muted);font-size:11px"><span>🟣 Homework</span><span>🟠 Exam</span><span>🟢 Delivery</span><span>🔴 ${eventLegend}</span><span>🟣 Volunteer</span></div></div>`;
-}
 function settingsPage(){const theme=document.documentElement.dataset.theme||'light',week=localStorage.getItem(WEEK_START)||'monday',home=localStorage.getItem(HOME_PAGE)||'dashboard';return `<div class="settings-grid">
 <div class="card settings-card"><div class="cardtitle">Preferences</div><div class="settings-group">
 <div class="setting-row"><div class="setting-copy"><div class="setting-label">Language</div><div class="setting-help">Choose the language used across the app.</div></div><select class="field setting-control" id="settingLanguage"><option value="en" ${language==='en'?'selected':''}>English</option><option value="es" ${language==='es'?'selected':''}>Español</option><option value="ca" ${language==='ca'?'selected':''}>Català</option></select></div>
@@ -567,7 +525,7 @@ function settingsPage(){const theme=document.documentElement.dataset.theme||'lig
 </div></div></div>`;}
 function cloudStateText(){const labels={notConfigured:'Not configured',signedOut:'Not connected',connecting:'Connecting',loading:'Loading cloud data',online:'Synced',saving:'Saving',error:'Sync error'};return tr(labels[cloudState]||'Not connected')}
 function render(){updateHeader();const renderer=({dashboard,tasks:tasksPage,subjects:subjectsPage,calendar:calendarPage,exams:examsPage,settings:settingsPage}[page])||dashboard;const markup=renderer();$('#view').innerHTML=page==='tasks'?markup:translateMarkup(markup);if(page==='tasks')applyFilters();applyStaticTranslations();}
-function applyStaticTranslations(){document.querySelectorAll('#nav button').forEach(b=>{let key=b.dataset.page==='dashboard'?'Overview':b.dataset.page==='tasks'?'Assignments':b.dataset.page==='subjects'?'Subjects':'Calendar';b.querySelector('.ico').nextSibling.textContent=' '+tr(key);b.classList.toggle('active',b.dataset.page===page)});$('.navlabel').textContent=tr('WORKSPACE');$('.sidebottom').innerHTML=tr('Your academic life,')+'<br>'+tr('under control.')+'<br><br><span id="localnote">'+tr(cloudUser?'Synced across devices':'Saved on this device')+'</span>';$('#settingsNavText').textContent=tr('Settings');$('#settingsBtn').title=tr('Settings');$('#settingsBtn').classList.toggle('active',page==='settings');document.querySelectorAll('#mobileNav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===(page==='exams'?'dashboard':page)));const mobileSettings=$('#mobileNav [data-mobile-settings]');if(mobileSettings)mobileSettings.classList.toggle('active',page==='settings');document.querySelectorAll('#mobileNav [data-page]').forEach(b=>{const key=b.dataset.page==='dashboard'?'Overview':b.dataset.page==='tasks'?'Tasks':b.dataset.page==='subjects'?'Subjects':'Calendar';const label=b.querySelector('.mobile-nav-label');if(label)label.textContent=tr(key)});if(mobileSettings)mobileSettings.querySelector('.mobile-nav-label').textContent=tr('Settings');$('#modalTitle').textContent=tr($('#modalTitle').textContent);$('#eventModalTitle').textContent=tr($('#eventModalTitle').textContent);document.querySelectorAll('.formrow label').forEach(el=>el.textContent=tr(el.textContent));$('#cancelBtn').textContent=tr('Cancel');$('#cancelEventBtn').textContent=tr('Cancel');$('#taskform button[type=submit]').textContent=tr('Save task');$('#eventform button[type=submit]').textContent=tr('Save event');$('#eventform label').forEach?null:null;$('#eventdescription');$('#taskdescription').placeholder=tr('Add instructions, context or a checklist...');$('#taskurl').placeholder='https://...';$('#tasksubjectHelp').textContent=tr($('#tasktype').value==='personal'?'Personal tasks do not need a school subject.':'Choose a subject, or use Personal for something outside school.');document.querySelectorAll('#eventform input').forEach(el=>{if(el.id==='eventtitle')el.placeholder=tr('e.g. Trip to Madrid')});$('#tasktype').options[0].text=tr('Homework');$('#tasktype').options[1].text=tr('Exam');$('#tasktype').options[2].text=tr('Delivery');$('#tasktype').options[3].text=tr('Volunteer');$('#addBtn').textContent=tr(page==='calendar'?'＋ Add event':'＋ Add task');}
+function applyStaticTranslations(){document.querySelectorAll('#nav button').forEach(b=>{let key=b.dataset.page==='dashboard'?'Overview':b.dataset.page==='tasks'?'Assignments':b.dataset.page==='subjects'?'Subjects':'Calendar';b.querySelector('.ico').nextSibling.textContent=' '+tr(key);b.classList.toggle('active',b.dataset.page===page)});$('.navlabel').textContent=tr('WORKSPACE');$('.sidebottom').innerHTML=tr('Your academic life,')+'<br>'+tr('under control.')+'<br><br><span id="localnote">'+tr(cloudUser?'Synced across devices':'Saved on this device')+'</span>';$('#settingsNavText').textContent=tr('Settings');$('#settingsBtn').title=tr('Settings');$('#settingsBtn').classList.toggle('active',page==='settings');document.querySelectorAll('#mobileNav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===(page==='exams'?'dashboard':page)));const mobileSettings=$('#mobileNav [data-mobile-settings]');if(mobileSettings)mobileSettings.classList.toggle('active',page==='settings');document.querySelectorAll('#mobileNav [data-page]').forEach(b=>{const key=b.dataset.page==='dashboard'?'Overview':b.dataset.page==='tasks'?'Tasks':b.dataset.page==='subjects'?'Subjects':'Calendar';const label=b.querySelector('.mobile-nav-label');if(label)label.textContent=tr(key)});if(mobileSettings)mobileSettings.querySelector('.mobile-nav-label').textContent=tr('Settings');$('#modalTitle').textContent=tr($('#modalTitle').textContent);$('#eventModalTitle').textContent=tr($('#eventModalTitle').textContent);document.querySelectorAll('.formrow label').forEach(el=>el.textContent=tr(el.textContent));$('#cancelBtn').textContent=tr('Cancel');$('#cancelEventBtn').textContent=tr('Cancel');$('#taskform button[type=submit]').textContent=tr('Save task');$('#eventform button[type=submit]').textContent=tr('Save event');$('#taskdescription').placeholder=tr('Add instructions, context or a checklist...');$('#taskurl').placeholder='https://...';$('#tasksubjectHelp').textContent=tr($('#tasktype').value==='personal'?'Personal tasks do not need a school subject.':'Choose a subject, or use Personal for something outside school.');document.querySelectorAll('#eventform input').forEach(el=>{if(el.id==='eventtitle')el.placeholder=tr('e.g. Trip to Madrid')});$('#tasktype').options[0].text=tr('Homework');$('#tasktype').options[1].text=tr('Exam');$('#tasktype').options[2].text=tr('Delivery');$('#tasktype').options[3].text=tr('Volunteer');$('#addBtn').textContent=tr(page==='calendar'?'＋ Add event':'＋ Add task');}
 function applyFilters(){
  const container=$('#filteredTasks');if(!container)return;
  const sub=$('#filterSubject')?.value||'all',status=$('#filterStatus')?.value||'open',query=($('#filterSearch')?.value||'').trim().toLocaleLowerCase(),todayKey=iso(today);
