@@ -162,23 +162,23 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(102,88,232,.065),transpar
 .month-calendar .event.personal{background:#e8eefc;color:#47679e}
 .month-calendar .event.timed-marker{background:#efeaff;color:#7256c9}
 .time-calendar{--hour-height:56px;min-width:0}
-.time-head{display:grid;grid-template-columns:58px minmax(0,1fr);border-bottom:1px solid var(--line)}
+.time-horizontal-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}.time-head{display:grid;grid-template-columns:58px max-content;min-width:100%;width:max-content;border-bottom:1px solid var(--line)}
 .time-head-spacer{border-right:1px solid var(--line)}
-.time-day-headings,.time-allday-columns{display:grid;grid-template-columns:repeat(var(--day-count),minmax(0,1fr));min-width:0}
+.time-day-headings,.time-allday-columns{display:grid;grid-template-columns:repeat(var(--day-count),120px);min-width:0}
 .time-day-heading{display:grid;justify-items:center;gap:3px;padding:10px 3px;border-right:1px solid var(--line);font-size:11px;color:var(--muted);text-transform:capitalize}
 .time-day-heading strong{font-size:18px;color:var(--text)}
 .time-day-heading.today strong{background:var(--accent);color:white;border-radius:50%;width:29px;height:29px;display:grid;place-items:center}
-.time-allday{display:grid;grid-template-columns:58px minmax(0,1fr);border-bottom:1px solid var(--line);background:var(--panel2)}
+.time-allday{display:grid;grid-template-columns:58px max-content;min-width:100%;width:max-content;border-bottom:1px solid var(--line);background:var(--panel2)}
 .time-allday-label{padding:10px 4px;font-size:9px;color:var(--muted);text-align:center;border-right:1px solid var(--line)}
 .time-allday-col{display:grid;align-content:start;gap:3px;min-height:39px;padding:5px;border-right:1px solid var(--line);min-width:0}
 .calendar-chip{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:5px;padding:4px 6px;font-size:10px;font-weight:700;text-align:left;cursor:pointer}
 .task-chip{background:var(--accent-soft);color:var(--accent)}
 .task-chip.personal{background:#e8eefc;color:#47679e}
 .event-chip{background:#fce8e7;color:#a93e43}
-.time-scroll{display:grid;grid-template-columns:58px minmax(0,1fr);max-height:690px;overflow:auto;scrollbar-gutter:stable}
+.time-scroll{display:grid;grid-template-columns:58px max-content;min-width:100%;width:max-content;max-height:690px;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}
 .time-axis{border-right:1px solid var(--line);background:var(--panel);position:sticky;left:0;z-index:3}
 .time-axis-label{height:var(--hour-height);padding:0 7px;text-align:right;font-size:10px;color:var(--muted);transform:translateY(-7px)}
-.time-columns{display:grid;grid-template-columns:repeat(var(--day-count),minmax(120px,1fr));min-width:0}
+.time-columns{display:grid;grid-template-columns:repeat(var(--day-count),120px);min-width:0}
 .time-day-column{position:relative;height:calc(15 * var(--hour-height));border-right:1px solid var(--line);background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hour-height) - 1px),var(--line) calc(var(--hour-height) - 1px),var(--line) var(--hour-height))}
 .time-slot{height:var(--hour-height);border-bottom:1px solid transparent;cursor:crosshair}
 .time-slot:hover{background:var(--accent-soft);opacity:.55}
@@ -504,7 +504,7 @@ function calendarPage(){
    const slots=Array.from({length:15},(_,i)=>'<div class="time-slot" data-time-slot="1" data-date="'+key+'" data-hour="'+(i+7)+'" title="'+tr('Double-click to add an event')+'"></div>').join('');
    return '<div class="time-day-column" data-date="'+key+'">'+slots+timeEventBlocks(date)+'</div>';
   }).join('');
-  calendarContent='<div class="time-calendar" style="--day-count:'+dates.length+'"><div class="time-head"><div class="time-head-spacer"></div><div class="time-day-headings">'+headers+'</div></div><div class="time-allday"><div class="time-allday-label">'+tr('All day')+'</div><div class="time-allday-columns">'+allDay+'</div></div><div class="time-scroll"><div class="time-axis">'+timeLabels+'</div><div class="time-columns">'+columns+'</div></div><div class="time-hint">'+tr('Double-click an empty time slot to add an event.')+'</div></div>';
+  calendarContent='<div class="time-calendar" style="--day-count:'+dates.length+'"><div class="time-horizontal-scroll"><div class="time-head"><div class="time-head-spacer"></div><div class="time-day-headings">'+headers+'</div></div><div class="time-allday"><div class="time-allday-label">'+tr('All day')+'</div><div class="time-allday-columns">'+allDay+'</div></div><div class="time-scroll"><div class="time-axis">'+timeLabels+'</div><div class="time-columns">'+columns+'</div></div></div><div class="time-hint">'+tr('Double-click an empty time slot to add an event.')+'</div></div>';
  }
  const viewButtons=['day','week','month'].map(view=>'<button type="button" class="calendar-view-btn '+(calendarView===view?'active':'')+'" data-calendar-view="'+view+'">'+tr(view==='day'?'Day':view==='week'?'Week':'Month')+'</button>').join('');
  return '<div class="card calendar-card"><div class="calendar-toolbar"><div class="calendar-title-group"><div class="card-eyebrow">'+tr('PLANNING')+'</div><div class="monthlabel">'+viewLabel+'</div></div><div class="calendar-toolbar-actions"><button class="btn today-btn" type="button" data-calendar-today>'+tr('Today')+'</button><button class="btn iconbtn" id="prevMonth" aria-label="'+tr('Previous')+'">‹</button><button class="btn iconbtn" id="nextMonth" aria-label="'+tr('Next')+'">›</button><div class="calendar-view-switch">'+viewButtons+'</div></div></div>'+calendarContent+'<div class="calendar-legend"><span><i class="legend-dot homework-dot"></i>'+tr('Homework')+'</span><span><i class="legend-dot exam-dot"></i>'+tr('Exam')+'</span><span><i class="legend-dot delivery-dot"></i>'+tr('Delivery')+'</span><span><i class="legend-dot event-dot"></i>'+tr('Events')+'</span><span><i class="legend-dot personal-dot"></i>'+tr('Personal')+'</span></div></div>';
