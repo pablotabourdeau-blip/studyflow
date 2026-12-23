@@ -506,7 +506,8 @@ function calendarPage(){
    const tasks=data.tasks.filter(t=>t.date===date);
    const events=(data.events||[]).filter(event=>event.startDate<=date&&event.endDate>=date);
    const taskMarkup=tasks.map(t=>'<button type="button" class="event '+(t.type==='exam'?'exam':t.type==='delivery'?'delivery':t.type==='volunteer'?'volunteer':t.type==='personal'?'personal':'')+'" data-edit="'+esc(t.id)+'" title="'+esc(t.title)+'">'+esc(t.title)+'</button>').join('');
-   const eventMarkup=events.map(event=>'<button type="button" class="event school-event '+(event.startTime?'timed-marker':'')+'" data-event-edit="'+esc(event.id)+'" title="'+esc(event.title)+'">'+(event.startTime?esc(event.startTime)+' ':'')+esc(event.title)+'</button>').join('');
+   const colIndex=sundayStart?d.getDay():(d.getDay()+6)%7;
+   const eventMarkup=events.map(event=>{const multi=event.startDate!==event.endDate,classes=['school-event'];if(event.startTime)classes.push('timed-marker');if(multi){classes.push('event-range');if(date===event.startDate||colIndex===0)classes.push('range-start');if(date===event.endDate||colIndex===6)classes.push('range-end')}const label=date===event.startDate?(event.startTime?event.startTime+' ':'')+event.title:(multi&&colIndex===0?(event.startTime?event.startTime+' ':'')+event.title:'');return '<button type="button" class="event '+classes.join(' ')+'" data-event-edit="'+esc(event.id)+'" title="'+esc(event.title)+'">'+(label?esc(label):'&nbsp;')+'</button>'}).join('');
    html+='<div class="day calendar-day-cell '+(date===iso(today)?'today ':'')+(weekend?'weekend':'')+'" data-calendar-date="'+date+'"><div class="daynum">'+n+'</div>'+taskMarkup+eventMarkup+'</div>';
   }
   const headers=weekdays().map((day,index)=>{const weekday=sundayStart?index:(index+1)%7,weekend=weekday===0||weekday===6;return '<div class="dayname '+(weekend?'weekend':'')+'">'+day+'</div>'}).join('');
