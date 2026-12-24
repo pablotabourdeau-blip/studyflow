@@ -443,6 +443,33 @@ button,input,select,textarea{font-family:inherit}
  .tasks-card .task-subtasks{margin:0 10px 11px 38px;padding-top:10px}
 }
 
+
+/* Shared task-row layout: used in Overview, Assignments, Subjects and Exams.
+   The previous compact fix was scoped to .tasks-card, leaving Overview vertical. */
+.task:not(.task-parent){display:flex;align-items:center;gap:11px;min-width:0}
+.task:not(.task-parent)>.task-main{display:flex;align-items:center;gap:11px;flex:1 1 auto;width:100%;min-width:0;padding:0}
+.task:not(.task-parent)>.task-main>.taskinfo{flex:1 1 auto;min-width:0}
+.task:not(.task-parent)>.task-main>.pill{flex:0 0 auto;margin-left:4px}
+.task:not(.task-parent)>.task-main>.taskactions{display:flex;align-items:center;gap:5px;flex:0 0 auto;margin-left:4px;white-space:nowrap}
+.task-parent{display:block;min-width:0;padding:0;overflow:hidden}
+.task-parent>.task-main{display:flex;align-items:center;gap:11px;min-height:62px;padding:12px 14px;box-sizing:border-box;width:100%}
+.task-parent>.task-main>.taskinfo{flex:1 1 auto;min-width:0}
+.task-parent>.task-main>.pill{flex:0 0 auto;margin-left:4px}
+.task-parent>.task-main>.taskactions{display:flex;align-items:center;gap:7px;flex:0 0 auto;margin-left:7px;white-space:nowrap}
+.task-parent>.task-main .subtask-toggle{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;min-width:96px;width:auto!important;height:34px!important;flex:0 0 auto;padding:6px 10px!important;margin:0 2px 0 0;border-radius:9px;font-size:10px;line-height:1;white-space:nowrap}
+.task-parent>.task-main .taskactions .smallbtn:not(.subtask-toggle){width:34px;height:34px;flex:0 0 34px;border-radius:9px}
+@media(max-width:620px){
+ .task:not(.task-parent){gap:9px;min-width:0}
+ .task:not(.task-parent)>.task-main{gap:9px;min-width:0}
+ .task-parent>.task-main{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;padding:11px 10px;min-height:0}
+ .task-parent>.task-main>.taskinfo{grid-column:2;grid-row:1;min-width:0}
+ .task-parent>.task-main>.pill{grid-column:3;grid-row:1;margin:0}
+ .task-parent>.task-main>.taskactions{grid-column:2/4;grid-row:2;justify-self:end;margin:2px 0 0;gap:6px}
+ .task-parent>.task-main .subtask-toggle{min-width:96px;width:auto!important;height:32px!important}
+ .task-parent>.task-main .taskactions .smallbtn:not(.subtask-toggle){width:32px;height:32px;flex-basis:32px}
+ .task-parent .task-subtasks{margin:0 10px 11px 38px;padding-top:10px}
+}
+
 </style>
 </head>
 <body><div class="app">
@@ -612,19 +639,30 @@ function ensureDualSubtasks(){
  if(!data||!Array.isArray(data.tasks)||!Array.isArray(data.subjects))return false;
  const dual=data.subjects.find(item=>String(item.name||'').trim().toUpperCase()==='DUAL');
  if(!dual)return false;
- const parent=data.tasks.find(task=>task&&task.subjectId===dual.id&&/^ACABAR\s+DUALL?$/i.test(String(task.title||'').trim()));
+ const parent=data.tasks.find(task=>task&&task.subjectId===dual.id&&/^ACABAR\\s+DUALL?$/i.test(String(task.title||'').trim()));
  if(!parent)return false;
  if(!Array.isArray(parent.subtasks))parent.subtasks=[];
  const defaults=[
+  {id:'dual-204-amending-constitution',title:'2.04A Amending the Constitution',date:'2026-10-25',done:true},
+  {id:'dual-304-political-influencers',title:'3.04A Quiz on Political Influencers',date:'2026-11-29',done:true},
+  {id:'dual-305-reflection-voting',title:'3.05A A Reflection on Voting',date:'2026-11-29',done:true},
+  {id:'dual-401-civil-liberties',title:'4.01A Quiz on Civil Liberties and Civil Rights',date:'2026-12-06',done:true},
+  {id:'dual-402-tinker-des-moines',title:'4.02A Free Speech in Action: Tinker vs. Des Moines',date:'2026-12-13',done:true},
   {id:'dual-403a-civil-rights-then-now',title:'4.03A Civil Rights: Then and Now',date:'2026-12-20',done:false},
   {id:'dual-405a-graphic-organizer',title:'4.05A Submit your graphic organizer here.',date:'2026-12-27',done:false}
  ];
  let changed=false;
  for(const item of defaults){
   const existing=parent.subtasks.find(sub=>sub.id===item.id||String(sub.title||'').trim().toLowerCase()===item.title.toLowerCase());
-  if(existing){if(!existing.id){existing.id=item.id;changed=true}if(!existing.date){existing.date=item.date;changed=true}}
-  else{parent.subtasks.push({...item});changed=true}
+  if(existing){
+   if(!existing.id){existing.id=item.id;changed=true}
+   if(!existing.date){existing.date=item.date;changed=true}
+   if(typeof existing.done!=='boolean'){existing.done=item.done;changed=true}
+  }else{parent.subtasks.push({...item});changed=true}
  }
+ const knownIds=new Set(defaults.map(item=>item.id));
+ const ordered=[...defaults.map(item=>parent.subtasks.find(sub=>sub.id===item.id||String(sub.title||'').trim().toLowerCase()===item.title.toLowerCase())).filter(Boolean),...parent.subtasks.filter(sub=>!knownIds.has(sub.id)&&!defaults.some(item=>String(sub.title||'').trim().toLowerCase()===item.title.toLowerCase()))];
+ if(ordered.map(item=>item.id).join('|')!==parent.subtasks.map(item=>item.id).join('|')){parent.subtasks=ordered;changed=true}
  return changed;
 }
 
