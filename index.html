@@ -226,6 +226,53 @@ textarea.field{font:inherit;line-height:1.5;resize:vertical;min-height:84px}
  .time-columns,.time-day-headings,.time-allday-columns{grid-template-columns:repeat(var(--day-count),112px)}
 }
 
+
+/* Refined custom select menus */
+.custom-select{position:relative;width:100%;min-width:0}
+.custom-select-native{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;opacity:0!important;pointer-events:none!important}
+.custom-select-trigger{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:10px 13px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font:inherit;font-size:13px;font-weight:550;text-align:left;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,background .15s ease}
+.custom-select-trigger:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.custom-select-trigger:focus-visible{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--ring)}
+.custom-select-trigger:disabled{opacity:.52;cursor:not-allowed;background:var(--panel2)}
+.custom-select-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.custom-select-chevron{width:8px;height:8px;flex-shrink:0;border-right:1.8px solid var(--muted);border-bottom:1.8px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .15s ease}
+.custom-select.is-open{z-index:140}
+.custom-select.is-open .custom-select-trigger{border-color:var(--accent);box-shadow:0 0 0 3px var(--ring)}
+.custom-select.is-open .custom-select-chevron{transform:rotate(225deg) translate(-1px,-1px)}
+.custom-select-menu{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:150;display:grid;gap:2px;max-height:min(280px,45vh);overflow-y:auto;padding:5px;border:1px solid var(--line);border-radius:13px;background:var(--panel);box-shadow:0 16px 38px rgba(20,22,42,.16);overscroll-behavior:contain}
+.custom-select-menu[hidden]{display:none!important}
+.custom-select.opens-up .custom-select-menu{top:auto;bottom:calc(100% + 6px)}
+.custom-select-option{display:flex;align-items:center;width:100%;min-height:38px;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:var(--text);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.custom-select-option:hover,.custom-select-option:focus-visible{outline:0;background:var(--panel2)}
+.custom-select-option.selected{background:var(--accent-soft);color:var(--accent);font-weight:750}
+.custom-select-option:disabled{opacity:.4;cursor:not-allowed}
+.custom-select-option.selected:after{content:"✓";margin-left:auto;padding-left:9px;font-weight:800}
+@media(max-width:620px){.custom-select-menu{max-height:42vh}.custom-select-trigger{min-height:46px;font-size:14px}}
+/* Calendar columns now use the full available width on desktop */
+.time-horizontal-scroll{width:100%;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.time-head{width:100%;min-width:0;grid-template-columns:58px minmax(0,1fr)}
+.time-day-headings,.time-allday-columns{width:100%;grid-template-columns:repeat(var(--day-count),minmax(0,1fr))}
+.time-allday{width:100%;min-width:0;grid-template-columns:58px minmax(0,1fr)}
+.time-scroll{width:100%;min-width:0;grid-template-columns:58px minmax(0,1fr)}
+.time-columns{width:100%;grid-template-columns:repeat(var(--day-count),minmax(0,1fr))}
+.time-day-column{min-width:0}
+.time-day-heading.today strong{background:var(--accent);color:white;border-radius:50%;width:29px;height:29px;display:grid;place-items:center}
+.time-day-heading.today{color:var(--accent)}
+.time-hint{margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}
+/* Quiet subject identity inside task rows */
+.task.has-subject{border-left:3px solid color-mix(in srgb,var(--task-subject-color) 52%,var(--line))}
+.task-subject-label{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:var(--text)}
+.task-subject-dot{display:inline-block;width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:var(--task-subject-color,var(--accent));opacity:.85}
+.task-subject-label.personal{color:var(--muted)}
+.task-subject-label.personal .task-subject-dot{background:#8c94a6}
+@media(max-width:620px){
+ .time-horizontal-scroll{width:100%;overflow-x:auto}
+ .time-head,.time-allday{width:max-content;min-width:100%;grid-template-columns:47px max-content}
+ .time-day-headings,.time-allday-columns{width:auto;grid-template-columns:repeat(var(--day-count),112px)}
+ .time-scroll{width:max-content;min-width:100%;grid-template-columns:47px max-content}
+ .time-columns{width:auto;grid-template-columns:repeat(var(--day-count),112px)}
+}
+
 </style>
 </head>
 <body><div class="app">
@@ -401,10 +448,11 @@ function updateHeader(){const day=new Intl.DateTimeFormat(language==='es'?'es-ES
 function safeExternalUrl(value){const url=String(value||'').trim();return /^https?:\/\/[^\s\"'<>]+$/i.test(url)?url:''}
 function taskHtml(t){
  const s=subject(t.subjectId),personal=t.type==='personal';
- const subjectLabel=personal?tr('Personal'):s?esc(s.name):tr('No subject');
+ const validColor=s&&/^#[0-9a-f]{6}$/i.test(s.color||'')?s.color:'#7667e8';
+ const subjectLabel=personal?'<span class="task-subject-label personal"><i class="task-subject-dot"></i>'+tr('Personal')+'</span>':s?'<span class="task-subject-label"><i class="task-subject-dot"></i>'+esc(s.name)+'</span>':tr('No subject');
  const typeLabel=tr(personal?'Personal':t.type==='exam'?'Exam':t.type==='delivery'?'Delivery':t.type==='volunteer'?'Volunteer':'Homework');
  const link=safeExternalUrl(t.url),note=String(t.description||'').trim();
- return '<div class="task '+(t.done?'done':'')+' '+(personal?'personal-task':'')+'" data-task-row="'+esc(t.id)+'">'+
+ return '<div class="task '+(t.done?'done':'')+' '+(personal?'personal-task':'')+(s?' has-subject':'')+'" style="--task-subject-color:'+validColor+'" data-task-row="'+esc(t.id)+'">'+
  '<input type="checkbox" aria-label="'+tr('Complete task')+'" data-check="'+esc(t.id)+'" '+(t.done?'checked':'')+'>'+
  '<div class="taskinfo"><button type="button" class="taskname task-title-button" data-edit="'+esc(t.id)+'" title="'+tr('Edit task details')+'">'+esc(t.title||'Untitled task')+'</button>'+
  '<div class="taskmeta">'+subjectLabel+' · '+fmt(t.date)+(note?' · '+esc(note.slice(0,90))+(note.length>90?'…':''):'')+'</div>'+
@@ -544,7 +592,7 @@ function settingsPage(){const theme=document.documentElement.dataset.theme||'lig
 <div class="settings-note" id="cloudAccountText">${cloudUser?tr('Signed in as')+' '+esc(cloudUser.email||'Google account'):firebaseConfigured?tr('Choose your school Google account and use it on your other devices.'):tr('Finish Firebase setup to enable cloud syncing.')}${cloudError?'<br>'+esc(cloudError):''}</div>
 </div></div></div>`;}
 function cloudStateText(){const labels={notConfigured:'Not configured',signedOut:'Not connected',connecting:'Connecting',loading:'Loading cloud data',online:'Synced',saving:'Saving',error:'Sync error'};return tr(labels[cloudState]||'Not connected')}
-function render(){updateHeader();const renderer=({dashboard,tasks:tasksPage,subjects:subjectsPage,calendar:calendarPage,exams:examsPage,settings:settingsPage}[page])||dashboard;const markup=renderer();$('#view').innerHTML=page==='tasks'?markup:translateMarkup(markup);if(page==='tasks')applyFilters();applyStaticTranslations();}
+function render(){updateHeader();const renderer=({dashboard,tasks:tasksPage,subjects:subjectsPage,calendar:calendarPage,exams:examsPage,settings:settingsPage}[page])||dashboard;const markup=renderer();$('#view').innerHTML=page==='tasks'?markup:translateMarkup(markup);if(page==='tasks')applyFilters();applyStaticTranslations();decorateCustomSelects(document);}
 function applyStaticTranslations(){document.querySelectorAll('#nav button').forEach(b=>{let key=b.dataset.page==='dashboard'?'Overview':b.dataset.page==='tasks'?'Assignments':b.dataset.page==='subjects'?'Subjects':'Calendar';b.querySelector('.ico').nextSibling.textContent=' '+tr(key);b.classList.toggle('active',b.dataset.page===page)});$('.navlabel').textContent=tr('WORKSPACE');$('.sidebottom').innerHTML=tr('Your academic life,')+'<br>'+tr('under control.')+'<br><br><span id="localnote">'+tr(cloudUser?'Synced across devices':'Saved on this device')+'</span>';$('#settingsNavText').textContent=tr('Settings');$('#settingsBtn').title=tr('Settings');$('#settingsBtn').classList.toggle('active',page==='settings');document.querySelectorAll('#mobileNav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===(page==='exams'?'dashboard':page)));const mobileSettings=$('#mobileNav [data-mobile-settings]');if(mobileSettings)mobileSettings.classList.toggle('active',page==='settings');document.querySelectorAll('#mobileNav [data-page]').forEach(b=>{const key=b.dataset.page==='dashboard'?'Overview':b.dataset.page==='tasks'?'Tasks':b.dataset.page==='subjects'?'Subjects':'Calendar';const label=b.querySelector('.mobile-nav-label');if(label)label.textContent=tr(key)});if(mobileSettings)mobileSettings.querySelector('.mobile-nav-label').textContent=tr('Settings');$('#modalTitle').textContent=tr($('#modalTitle').textContent);$('#eventModalTitle').textContent=tr($('#eventModalTitle').textContent);document.querySelectorAll('.formrow label').forEach(el=>el.textContent=tr(el.textContent));$('#cancelBtn').textContent=tr('Cancel');$('#cancelEventBtn').textContent=tr('Cancel');$('#taskform button[type=submit]').textContent=tr('Save task');$('#eventform button[type=submit]').textContent=tr('Save event');$('#deleteEventBtn').textContent=tr('Delete event');$('#taskdescription').placeholder=tr('Add instructions, context or a checklist...');$('#taskurl').placeholder='https://...';$('#tasksubjectHelp').textContent=tr($('#tasktype').value==='personal'?'Personal tasks do not need a school subject.':'Choose a subject, or use Personal for something outside school.');document.querySelectorAll('#eventform input').forEach(el=>{if(el.id==='eventtitle')el.placeholder=tr('e.g. Trip to Madrid')});$('#tasktype').options[0].text=tr('Homework');$('#tasktype').options[1].text=tr('Exam');$('#tasktype').options[2].text=tr('Delivery');$('#tasktype').options[3].text=tr('Volunteer');$('#addBtn').textContent=tr(page==='calendar'?'＋ Add event':'＋ Add task');}
 function applyFilters(){
  const container=$('#filteredTasks');if(!container)return;
@@ -561,8 +609,34 @@ function applyFilters(){
  }).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
  container.innerHTML=arr.length?arr.map(taskHtml).join(''):'<div class="empty">'+tr('No tasks match these filters.')+'</div>';
 }
-function updateTaskSubjectControl(){const personal=$('#tasktype').value==='personal';$('#tasksubject').disabled=personal;$('#tasksubject').required=!personal;$('#tasksubjectHelp').textContent=tr(personal?'Personal tasks do not need a school subject.':'Choose a subject, or use Personal for something outside school.')}
-function openModal(id=null){editId=id;let t=id?data.tasks.find(x=>x.id===id):null;$('#modalTitle').textContent=tr(t?'Edit assignment':'Add assignment');$('#tasktitle').value=t?.title||'';$('#taskdate').value=t?.date||'';$('#tasktype').value=t?.type||'homework';$('#taskdescription').value=t?.description||'';$('#taskurl').value=t?.url||'';$('#tasksubject').innerHTML='<option value="">'+tr('Select a subject')+'</option>'+data.subjects.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');if(t)$('#tasksubject').value=t.subjectId||'';updateTaskSubjectControl();$('#modalback').classList.add('show');$('#tasktitle').focus()}
+function closeCustomSelectMenus(except=null){document.querySelectorAll('.custom-select.is-open').forEach(w=>{if(w===except)return;w.classList.remove('is-open');const b=w.querySelector('.custom-select-trigger'),m=w.querySelector('.custom-select-menu');if(b)b.setAttribute('aria-expanded','false');if(m)m.hidden=true})}
+function refreshCustomSelect(select){
+ if(!select)return;const wrap=select.closest('.custom-select');if(!wrap)return;
+ const trigger=wrap.querySelector('.custom-select-trigger'),menu=wrap.querySelector('.custom-select-menu');if(!trigger||!menu)return;
+ const options=[...select.options],selected=select.options[select.selectedIndex];
+ trigger.querySelector('.custom-select-value').textContent=selected?selected.textContent:tr('Select an option');
+ trigger.disabled=!!select.disabled;trigger.setAttribute('aria-disabled',String(!!select.disabled));
+ menu.innerHTML='';
+ options.forEach((option,index)=>{const item=document.createElement('button');item.type='button';item.className='custom-select-option'+(option.selected?' selected':'');item.setAttribute('role','option');item.setAttribute('aria-selected',String(option.selected));item.disabled=!!option.disabled;item.textContent=option.textContent;item.dataset.optionIndex=String(index);item.addEventListener('click',()=>{if(item.disabled)return;select.selectedIndex=index;select.dispatchEvent(new Event('change',{bubbles:true}));refreshCustomSelect(select);closeCustomSelectMenus();trigger.focus()});item.addEventListener('keydown',event=>{const items=[...menu.querySelectorAll('.custom-select-option:not(:disabled)')],pos=items.indexOf(item);let next=null;if(event.key==='ArrowDown')next=items[Math.min(items.length-1,pos+1)];if(event.key==='ArrowUp')next=items[Math.max(0,pos-1)];if(event.key==='Home')next=items[0];if(event.key==='End')next=items[items.length-1];if(event.key==='Escape'){event.preventDefault();closeCustomSelectMenus();trigger.focus()}if(next){event.preventDefault();next.focus()}});menu.appendChild(item)});
+}
+function decorateCustomSelects(root=document){
+ root.querySelectorAll('select.field').forEach(select=>{
+  if(select.closest('.custom-select')){refreshCustomSelect(select);return}
+  const wrapper=document.createElement('div');wrapper.className='custom-select';
+  select.parentNode.insertBefore(wrapper,select);wrapper.appendChild(select);select.classList.add('custom-select-native');select.tabIndex=-1;select.setAttribute('aria-hidden','true');
+  const label=select.id?document.querySelector('label[for="'+select.id+'"]'):null;
+  const trigger=document.createElement('button');trigger.type='button';trigger.className='custom-select-trigger';trigger.setAttribute('role','combobox');trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label',label?.textContent.trim()||select.getAttribute('aria-label')||tr('Select an option'));
+  trigger.innerHTML='<span class="custom-select-value"></span><span class="custom-select-chevron" aria-hidden="true"></span>';
+  const menu=document.createElement('div');menu.className='custom-select-menu';menu.hidden=true;menu.setAttribute('role','listbox');
+  menu.id=(select.id||'studyflow-select')+'-options';trigger.setAttribute('aria-controls',menu.id);
+  trigger.addEventListener('click',()=>{if(trigger.disabled)return;const open=!wrapper.classList.contains('is-open');closeCustomSelectMenus(wrapper);wrapper.classList.toggle('is-open',open);menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));if(open){const selected=menu.querySelector('.custom-select-option.selected:not(:disabled)')||menu.querySelector('.custom-select-option:not(:disabled)');selected?.focus()}});
+  trigger.addEventListener('keydown',event=>{if(['ArrowDown','ArrowUp','Enter',' '].includes(event.key)){event.preventDefault();if(!wrapper.classList.contains('is-open')){trigger.click();if(event.key==='ArrowUp'){const items=menu.querySelectorAll('.custom-select-option:not(:disabled)');items[items.length-1]?.focus()}}else{const selected=menu.querySelector('.custom-select-option.selected:not(:disabled)')||menu.querySelector('.custom-select-option:not(:disabled)');selected?.focus()}}if(event.key==='Escape')closeCustomSelectMenus()});
+  wrapper.append(trigger,menu);refreshCustomSelect(select);
+ });
+ if(!window.__studyflowSelectOutsideBound){document.addEventListener('click',event=>{if(!event.target.closest('.custom-select'))closeCustomSelectMenus()});window.__studyflowSelectOutsideBound=true}
+}
+function updateTaskSubjectControl(){const personal=$('#tasktype').value==='personal';$('#tasksubject').disabled=personal;$('#tasksubject').required=false;$('#tasksubjectHelp').textContent=tr(personal?'Personal tasks do not need a school subject.':'Choose a subject, or use Personal for something outside school.');refreshCustomSelect($('#tasksubject'))}
+function openModal(id=null){editId=id;let t=id?data.tasks.find(x=>x.id===id):null;$('#modalTitle').textContent=tr(t?'Edit assignment':'Add assignment');$('#tasktitle').value=t?.title||'';$('#taskdate').value=t?.date||'';$('#tasktype').value=t?.type||'homework';$('#taskdescription').value=t?.description||'';$('#taskurl').value=t?.url||'';$('#tasksubject').innerHTML='<option value="">'+tr('Select a subject')+'</option>'+data.subjects.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');if(t)$('#tasksubject').value=t.subjectId||'';updateTaskSubjectControl();refreshCustomSelect($('#tasksubject'));$('#modalback').classList.add('show');$('#tasktitle').focus()}
 function closeModal(){$('#modalback').classList.remove('show')}
 function openEventModal(id=null,preset={}){eventEditId=id;const event=id?data.events.find(item=>item.id===id):null,start=event?.startDate||preset.startDate||iso(today);$('#eventtitle').value=event?.title||'';$('#eventstart').value=start;$('#eventend').value=event?.endDate||preset.endDate||start;$('#eventstarttime').value=event?.startTime||preset.startTime||'';$('#eventendtime').value=event?.endTime||preset.endTime||'';$('#eventModalTitle').textContent=tr(event?'Edit event':'Add event');$('#deleteEventBtn').hidden=!event;$('#eventModalback').classList.add('show');$('#eventtitle').focus()}
 function closeEventModal(){$('#eventModalback').classList.remove('show')}
