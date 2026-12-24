@@ -273,6 +273,24 @@ textarea.field{font:inherit;line-height:1.5;resize:vertical;min-height:84px}
  .time-columns{width:auto;grid-template-columns:repeat(var(--day-count),112px)}
 }
 
+
+/* Subtle task completion feedback: CSS-only, no extra runtime or library */
+.task{position:relative}
+.task.is-completing{z-index:2;pointer-events:none;animation:task-complete-exit .48s cubic-bezier(.2,.72,.28,1) forwards}
+.task.is-completing input[type=checkbox]{animation:task-check-pop .28s cubic-bezier(.2,.8,.25,1.35) both}
+.completion-spark{position:absolute;left:21px;top:50%;width:0;height:0;opacity:0;pointer-events:none;z-index:5}
+.completion-spark i{position:absolute;left:0;top:0;width:4px;height:4px;border-radius:2px;background:var(--task-subject-color,var(--accent));opacity:0;transform:translate(0,0) scale(.5)}
+.completion-spark i:nth-child(1){--spark-x:-9px;--spark-y:-10px;--spark-delay:0ms}
+.completion-spark i:nth-child(2){--spark-x:10px;--spark-y:-8px;--spark-delay:25ms;background:#d6a45e}
+.completion-spark i:nth-child(3){--spark-x:-8px;--spark-y:10px;--spark-delay:35ms;background:#79b79d}
+.completion-spark i:nth-child(4){--spark-x:10px;--spark-y:9px;--spark-delay:12ms}
+.task.is-completing .completion-spark{opacity:1}
+.task.is-completing .completion-spark i{animation:task-spark .42s ease-out var(--spark-delay) forwards}
+@keyframes task-check-pop{0%{transform:scale(.8)}55%{transform:scale(1.22)}100%{transform:scale(1)}}
+@keyframes task-spark{0%{opacity:0;transform:translate(0,0) scale(.4)}25%{opacity:.95}100%{opacity:0;transform:translate(var(--spark-x),var(--spark-y)) scale(0)}}
+@keyframes task-complete-exit{0%{opacity:1;transform:translateX(0) scale(1);max-height:100px;margin-bottom:0}55%{opacity:.72;transform:translateX(5px) scale(.99)}100%{opacity:0;transform:translateX(12px) scale(.985);max-height:0;margin-top:0;margin-bottom:0;padding-top:0;padding-bottom:0;border-color:transparent}}
+@media(prefers-reduced-motion:reduce){.task.is-completing,.task.is-completing input[type=checkbox],.task.is-completing .completion-spark i{animation:none!important}.completion-spark{display:none!important}}
+
 </style>
 </head>
 <body><div class="app">
@@ -430,7 +448,7 @@ if(!localStorage.getItem(schoolEventsSeedKey)){
  localStorage.setItem(schoolEventsSeedKey,"1");
 }
 localStorage.setItem(KEY,JSON.stringify(data));
-const CALENDAR_VIEW='studyflow-calendar-view';let page=['dashboard','tasks','subjects','calendar'].includes(localStorage.getItem(HOME_PAGE))?localStorage.getItem(HOME_PAGE):'dashboard',editId=null,eventEditId=null,month=new Date(today.getFullYear(),today.getMonth(),1),calendarFocusDate=new Date(today),calendarView=['month','week','day'].includes(localStorage.getItem(CALENDAR_VIEW))?localStorage.getItem(CALENDAR_VIEW):'month',taskFilter='all';
+const CALENDAR_VIEW='studyflow-calendar-view';let page=['dashboard','tasks','subjects','calendar'].includes(localStorage.getItem(HOME_PAGE))?localStorage.getItem(HOME_PAGE):'dashboard',editId=null,eventEditId=null,completionRenderTimer=null,month=new Date(today.getFullYear(),today.getMonth(),1),calendarFocusDate=new Date(today),calendarView=['month','week','day'].includes(localStorage.getItem(CALENDAR_VIEW))?localStorage.getItem(CALENDAR_VIEW):'month',taskFilter='all';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function normalizeCloudData(raw){if(!raw||!Array.isArray(raw.subjects)||!Array.isArray(raw.tasks))return null;return {subjects:raw.subjects,tasks:raw.tasks,events:Array.isArray(raw.events)?raw.events:[]}}
@@ -454,6 +472,7 @@ function taskHtml(t){
  const link=safeExternalUrl(t.url),note=String(t.description||'').trim();
  return '<div class="task '+(t.done?'done':'')+' '+(personal?'personal-task':'')+(s?' has-subject':'')+'" style="--task-subject-color:'+validColor+'" data-task-row="'+esc(t.id)+'">'+
  '<input type="checkbox" aria-label="'+tr('Complete task')+'" data-check="'+esc(t.id)+'" '+(t.done?'checked':'')+'>'+
+ '<span class="completion-spark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'+
  '<div class="taskinfo"><button type="button" class="taskname task-title-button" data-edit="'+esc(t.id)+'" title="'+tr('Edit task details')+'">'+esc(t.title||'Untitled task')+'</button>'+
  '<div class="taskmeta">'+subjectLabel+' · '+fmt(t.date)+(note?' · '+esc(note.slice(0,90))+(note.length>90?'…':''):'')+'</div>'+
  (link?'<a class="task-link" href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">'+tr('Open link')+' ↗</a>':'')+
@@ -652,5 +671,22 @@ async function importBackup(file){try{const parsed=JSON.parse(await file.text())
 $('#view').addEventListener('click',e=>{if(e.target.closest('[data-calendar-view]')){calendarView=e.target.closest('[data-calendar-view]').dataset.calendarView;localStorage.setItem(CALENDAR_VIEW,calendarView);render();return}if(e.target.closest('[data-calendar-today]')){calendarFocusDate=new Date(today);month=new Date(today.getFullYear(),today.getMonth(),1);render();return}if(e.target.closest('[data-mini-date]')){const date=e.target.closest('[data-mini-date]').dataset.miniDate;calendarFocusDate=new Date(date+'T12:00:00');month=new Date(calendarFocusDate.getFullYear(),calendarFocusDate.getMonth(),1);calendarView='day';localStorage.setItem(CALENDAR_VIEW,'day');setPage('calendar');return}if(e.target.closest('[data-event-edit]')){openEventModal(e.target.closest('[data-event-edit]').dataset.eventEdit);return}if(e.target.closest('[data-event-delete]')){const id=e.target.closest('[data-event-delete]').dataset.eventDelete;if(confirm(tr('Delete this event?'))){data.events=data.events.filter(event=>event.id!==id);save();render();toast(tr('Event deleted'))}return}if(e.target.closest('#cloudSignIn')){signInToCloud();return}if(e.target.closest('#cloudSignOut')){signOutOfCloud();return}const summaryTarget=e.target.closest('[data-summary-target]');if(summaryTarget){const target=summaryTarget.dataset.summaryTarget;if(target==='exams'){setPage('exams')}else{setPage('tasks');const filter=$('#filterStatus'),subjectFilter=$('#filterSubject');if(subjectFilter)subjectFilter.value='all';if(filter)filter.value=({pending:'open',completed:'done',upcoming:'upcoming',overdue:'overdue'})[target]||'all';applyFilters()}return}const priorityToggle=e.target.closest('[data-priority-toggle]');if(priorityToggle){const id=priorityToggle.dataset.priorityToggle;const panel=[...document.querySelectorAll('[data-priority-picker]')].find(node=>node.dataset.priorityPicker===id);if(panel){panel.hidden=!panel.hidden;priorityToggle.setAttribute('aria-expanded',String(!panel.hidden))}return}const priorityChoice=e.target.closest('[data-priority-choice]');if(priorityChoice){const targetSubject=data.subjects.find(item=>item.id===priorityChoice.dataset.subjectId);if(targetSubject){if(priorityChoice.dataset.priorityChoice==='auto')delete targetSubject.manualPriority;else{const chosen=Number(priorityChoice.dataset.priorityChoice);if(Number.isInteger(chosen)&&chosen>=1&&chosen<=5)targetSubject.manualPriority=chosen}save();render();toast(tr('Priority updated'))}return}const taskLink=e.target.closest('[data-open-task]');if(taskLink){const target=data.tasks.find(t=>t.id===taskLink.dataset.openTask);if(target){setPage('tasks');const filter=$('#filterSubject');if(filter){filter.value=target.subjectId||'all';applyFilters()}const row=[...document.querySelectorAll('[data-task-row]')].find(node=>node.dataset.taskRow===target.id);if(row){row.classList.add('task-focus');row.scrollIntoView({behavior:'smooth',block:'center'})}}return}let el=e.target.closest('[data-edit],[data-delete],[data-goto],[data-subject-delete],#addSubject,#prevMonth,#nextMonth,#exportBackup,#importBackup');if(!el)return;if(el.id==='exportBackup')exportBackup();if(el.id==='importBackup')$('#backupFile').click();if(el.dataset.edit)openModal(el.dataset.edit);if(el.dataset.delete){data.tasks=data.tasks.filter(t=>t.id!==el.dataset.delete);save();render();toast('Task deleted')}if(el.dataset.goto)setPage(el.dataset.goto);if(el.id==='addSubject'){let name=prompt('Subject name:');if(name?.trim()){data.subjects.push({id:crypto.randomUUID(),name:name.trim(),color:palette[data.subjects.length%palette.length]});save();render();toast('Subject added')}}if(el.dataset.subjectDelete){let id=el.dataset.subjectDelete;if(data.tasks.some(t=>t.subjectId===id)){if(!confirm('This subject has tasks. Delete the subject and its tasks?'))return;data.tasks=data.tasks.filter(t=>t.subjectId!==id)}data.subjects=data.subjects.filter(s=>s.id!==id);save();render();toast('Subject deleted')}if(el.id==='prevMonth'){if(calendarView==='month'){month=new Date(month.getFullYear(),month.getMonth()-1,1);calendarFocusDate=new Date(month)}else{calendarFocusDate.setDate(calendarFocusDate.getDate()-(calendarView==='week'?7:1));month=new Date(calendarFocusDate.getFullYear(),calendarFocusDate.getMonth(),1)}render()}if(el.id==='nextMonth'){if(calendarView==='month'){month=new Date(month.getFullYear(),month.getMonth()+1,1);calendarFocusDate=new Date(month)}else{calendarFocusDate.setDate(calendarFocusDate.getDate()+(calendarView==='week'?7:1));month=new Date(calendarFocusDate.getFullYear(),calendarFocusDate.getMonth(),1)}render()}});
 $('#view').addEventListener('dblclick',e=>{if(e.target.closest('[data-event-edit],[data-edit]'))return;const slot=e.target.closest('[data-time-slot]');if(slot){const date=slot.dataset.date;calendarFocusDate=new Date(date+'T12:00:00');month=new Date(calendarFocusDate.getFullYear(),calendarFocusDate.getMonth(),1);const hour=Number(slot.dataset.hour),minute=Number(slot.dataset.minute||0),startTime=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0'),endTotal=hour*60+minute+30,endTime=String(Math.floor(endTotal/60)).padStart(2,'0')+':'+String(endTotal%60).padStart(2,'0');openEventModal(null,{startDate:date,endDate:date,startTime,endTime});return}const dateCell=e.target.closest('[data-calendar-date]');if(dateCell){const date=dateCell.dataset.calendarDate;calendarFocusDate=new Date(date+'T12:00:00');month=new Date(calendarFocusDate.getFullYear(),calendarFocusDate.getMonth(),1);openEventModal(null,{startDate:date,endDate:date});return}});
 $('#view').addEventListener('input',e=>{if(e.target.id==='filterSearch')applyFilters()});
-$('#view').addEventListener('change',e=>{if(e.target.matches('[data-check]')){let t=data.tasks.find(x=>x.id===e.target.dataset.check);if(t)t.done=e.target.checked;save();render()}if(e.target.id==='filterSubject'||e.target.id==='filterStatus')applyFilters();if(e.target.id==='settingLanguage'){language=e.target.value;localStorage.setItem(LANG,language);document.documentElement.lang=language;render();toast(tr('Language updated'))}if(e.target.id==='settingTheme'){applyTheme(e.target.value);render();toast(tr('Theme updated'))}if(e.target.id==='settingWeek'){localStorage.setItem(WEEK_START,e.target.value);render();toast(tr('Preferences saved'))}if(e.target.id==='settingHome'){localStorage.setItem(HOME_PAGE,e.target.value);toast(tr('Preferences saved'))}if(e.target.id==='backupFile'&&e.target.files?.[0])importBackup(e.target.files[0])});let savedTheme=localStorage.getItem(THEME)||'light';applyTheme(savedTheme,false);document.documentElement.lang=language;render();initCloudSync();
+function scheduleCompletionRender(){if(completionRenderTimer)clearTimeout(completionRenderTimer);completionRenderTimer=setTimeout(()=>{completionRenderTimer=null;render()},520)}
+$('#view').addEventListener('change',e=>{
+ if(e.target.matches('[data-check]')){
+  const task=data.tasks.find(x=>x.id===e.target.dataset.check);if(!task)return;
+  task.done=e.target.checked;save();
+  const row=e.target.closest('[data-task-row]');
+  const reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(task.done&&row&&!reduceMotion){row.classList.add('is-completing');e.target.disabled=true;scheduleCompletionRender()}
+  else{if(completionRenderTimer){clearTimeout(completionRenderTimer);completionRenderTimer=null}render()}
+  return;
+ }
+ if(e.target.id==='filterSubject'||e.target.id==='filterStatus')applyFilters();
+ if(e.target.id==='settingLanguage'){language=e.target.value;localStorage.setItem(LANG,language);document.documentElement.lang=language;render();toast(tr('Language updated'))}
+ if(e.target.id==='settingTheme'){applyTheme(e.target.value);render();toast(tr('Theme updated'))}
+ if(e.target.id==='settingWeek'){localStorage.setItem(WEEK_START,e.target.value);render();toast(tr('Preferences saved'))}
+ if(e.target.id==='settingHome'){localStorage.setItem(HOME_PAGE,e.target.value);toast(tr('Preferences saved'))}
+ if(e.target.id==='backupFile'&&e.target.files?.[0])importBackup(e.target.files[0])
+});let savedTheme=localStorage.getItem(THEME)||'light';applyTheme(savedTheme,false);document.documentElement.lang=language;render();initCloudSync();
 </script></body></html>
