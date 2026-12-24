@@ -276,7 +276,7 @@ textarea.field{font:inherit;line-height:1.5;resize:vertical;min-height:84px}
 
 /* Subtle task completion feedback: CSS-only, no extra runtime or library */
 .task{position:relative}
-.task.is-completing{z-index:2;pointer-events:none;animation:task-complete-exit .48s cubic-bezier(.2,.72,.28,1) forwards}
+.task.is-completing{z-index:2;pointer-events:none;overflow:hidden;min-height:0;animation:task-complete-exit .48s cubic-bezier(.2,.72,.28,1) forwards}
 .task.is-completing input[type=checkbox]{animation:task-check-pop .28s cubic-bezier(.2,.8,.25,1.35) both}
 .completion-spark{position:absolute;left:21px;top:50%;width:0;height:0;opacity:0;pointer-events:none;z-index:5}
 .completion-spark i{position:absolute;left:0;top:0;width:4px;height:4px;border-radius:2px;background:var(--task-subject-color,var(--accent));opacity:0;transform:translate(0,0) scale(.5)}
@@ -679,7 +679,7 @@ $('#view').addEventListener('change',e=>{
   const row=e.target.closest('[data-task-row]');
   const reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(task.done&&row&&!reduceMotion){row.classList.add('is-completing');e.target.disabled=true;scheduleCompletionRender()}
-  else{if(completionRenderTimer){clearTimeout(completionRenderTimer);completionRenderTimer=null}render()}
+  else if(!completionRenderTimer){render()}
   return;
  }
  if(e.target.id==='filterSubject'||e.target.id==='filterStatus')applyFilters();
