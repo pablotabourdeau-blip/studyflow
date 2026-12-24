@@ -639,7 +639,7 @@ function ensureDualSubtasks(){
  if(!data||!Array.isArray(data.tasks)||!Array.isArray(data.subjects))return false;
  const dual=data.subjects.find(item=>String(item.name||'').trim().toUpperCase()==='DUAL');
  if(!dual)return false;
- const parent=data.tasks.find(task=>task&&task.subjectId===dual.id&&/^ACABAR\\s+DUALL?$/i.test(String(task.title||'').trim()));
+ const parent=data.tasks.find(task=>task&&task.subjectId===dual.id&&/^ACABAR\s+DUALL?$/i.test(String(task.title||'').trim()));
  if(!parent)return false;
  if(!Array.isArray(parent.subtasks))parent.subtasks=[];
  const defaults=[
