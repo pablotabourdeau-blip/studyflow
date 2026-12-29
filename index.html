@@ -491,7 +491,7 @@ const KEY='studyflow-v1-data',THEME='studyflow-theme',LANG='studyflow-language',
 // Firebase web configuration: replace these placeholders with the values from Firebase Console > Project settings > Your apps.
 const FIREBASE_CONFIG={apiKey:'AIzaSyDgpyu3JHzCUvB5j02GArsNpd-p15vJPUk',authDomain:'studyflow-d34c6.firebaseapp.com',projectId:'studyflow-d34c6',storageBucket:'studyflow-d34c6.firebasestorage.app',messagingSenderId:'760821239267',appId:'1:760821239267:web:94e4ba5ac098dc2e7a24d6',measurementId:'G-G156J04K0Q'};
 const firebaseConfigured=Object.values(FIREBASE_CONFIG).every(v=>v&&!String(v).startsWith('PASTE_')&&!String(v).startsWith('YOUR_'));
-let cloudAuth=null,cloudDb=null,cloudUser=null,cloudDocRef=null,cloudUnsubscribe=null,cloudReady=false,cloudApplying=false,cloudSaveTimer=null,cloudState='notConfigured',cloudError='';
+const CLOUD_PENDING_KEY='studyflow-v1-cloud-pending',LOCAL_CHANGED_KEY='studyflow-v1-local-changed';let cloudAuth=null,cloudDb=null,cloudUser=null,cloudDocRef=null,cloudUnsubscribe=null,cloudReady=false,cloudApplying=false,cloudSaveTimer=null,cloudState='notConfigured',cloudError='',cloudDirty=false,cloudChangeVersion=0,cloudWriteInFlight=false,cloudOfflinePersistence=false;
 let language=localStorage.getItem(LANG)||'en';
 const translations={
  en:{'WORKSPACE':'WORKSPACE','Overview':'Overview','Assignments':'Assignments','Subjects':'Subjects','Calendar':'Calendar','Your academic life,':'Your academic life,','under control.':'under control.','Saved on this device':'Saved on this device','Good to see you 👋':'Good to see you 👋','Here’s what’s happening with your studies.':'Here’s what’s happening with your studies.','Keep track of everything you need to get done.':'Keep track of everything you need to get done.','See how you’re progressing in each subject.':'See how you’re progressing in each subject.','Your exams and deadlines, all in one place.':'Your exams and deadlines, all in one place.','＋ Add task':'＋ Add task','＋ Add event':'＋ Add event','Pending tasks':'Pending tasks','Completed':'Completed','Upcoming':'Upcoming','Exams':'Exams','Tasks left to complete':'Tasks left to complete','You’ve got this':'You’ve got this','With a future due date':'With a future due date','Upcoming assignments':'Upcoming assignments','View all →':'View all →','Subject progress':'Subject progress','No upcoming tasks yet.':'No upcoming tasks yet.','Add your first assignment to get started.':'Add your first assignment to get started.','Add your first subject.':'Add your first subject.','All assignments':'All assignments','All subjects':'All subjects','All tasks':'All tasks','Pending':'Pending','Completed':'Completed','Your subjects':'Your subjects',' subjects':' subjects','＋ Add subject':'＋ Add subject',' of ':' of ',' tasks completed · ':' tasks completed · ','Calendar':'Calendar','Homework':'Homework','Exam':'Exam','Delivery':'Delivery','Volunteer':'Volunteer','No due date':'No due date','No tasks match these filters.':'No tasks match these filters.','Add subject first':'Add a subject first','Add assignment':'Add assignment','Edit assignment':'Edit assignment','TASK NAME':'TASK NAME','SUBJECT':'SUBJECT','DUE DATE':'DUE DATE','TYPE':'TYPE','Cancel':'Cancel','Save task':'Save task','Subject name:':'Subject name:','Task added':'Task added','Task updated':'Task updated','Task deleted':'Task deleted','Subject added':'Subject added','Subject deleted':'Subject deleted','This subject has tasks. Delete the subject and its tasks?':'This subject has tasks. Delete the subject and its tasks?'},
@@ -666,15 +666,87 @@ function ensureDualSubtasks(){
  return changed;
 }
 
-function refreshCloudUi(){const status=$('#cloudStatusLabel');if(status){status.textContent=cloudStateText();status.classList.toggle('online',cloudState==='online')}const signIn=$('#cloudSignIn'),signOut=$('#cloudSignOut');if(signIn)signIn.disabled=!firebaseConfigured||!!cloudUser||cloudState==='connecting'||cloudState==='loading';if(signOut)signOut.hidden=!cloudUser;const account=$('#cloudAccountText');if(account){account.textContent=cloudUser?tr('Signed in as')+' '+(cloudUser.email||'Google account'):firebaseConfigured?tr('Choose your school Google account and use it on your other devices.'):tr('Finish Firebase setup to enable cloud syncing.');if(cloudError)account.textContent+=' · '+cloudError}}
-function queueCloudSave(){if(!cloudUser||!cloudReady||!cloudDocRef||cloudApplying)return;if(cloudSaveTimer)clearTimeout(cloudSaveTimer);cloudSaveTimer=setTimeout(async()=>{cloudState='saving';refreshCloudUi();try{await cloudDocRef.set({data:JSON.parse(JSON.stringify(data)),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});cloudState='online';cloudError='';refreshCloudUi()}catch(error){cloudState='error';cloudError=error?.message||tr('Could not connect to cloud sync.');refreshCloudUi()}},650)}
-async function loadCloudForUser(user){if(cloudUnsubscribe){cloudUnsubscribe();cloudUnsubscribe=null}cloudReady=false;cloudUser=user;cloudState='loading';cloudError='';refreshCloudUi();try{const ref=cloudDb.collection('users').doc(user.uid).collection('studyflow').doc('data');cloudDocRef=ref;const snapshot=await ref.get();if(!cloudUser||cloudUser.uid!==user.uid)return;let dualSubtasksAdded=false;if(snapshot.exists){const remote=normalizeCloudData(snapshot.data()?.data);if(!remote)throw new Error('The saved cloud data has an invalid format.');cloudApplying=true;data=remote;dualSubtasksAdded=ensureDualSubtasks();saveLocalOnly();cloudApplying=false;render()}else{dualSubtasksAdded=ensureDualSubtasks();await ref.set({data:JSON.parse(JSON.stringify(data)),updatedAt:firebase.firestore.FieldValue.serverTimestamp()})}if(!cloudUser||cloudUser.uid!==user.uid)return;cloudReady=true;cloudState='online';if(dualSubtasksAdded)queueCloudSave();cloudUnsubscribe=ref.onSnapshot(snapshot=>{if(!snapshot.exists||snapshot.metadata?.hasPendingWrites)return;const remote=normalizeCloudData(snapshot.data()?.data);if(!remote)return;if(JSON.stringify(remote)!==JSON.stringify(data)){if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null}cloudApplying=true;data=remote;const addedDualSubtasks=ensureDualSubtasks();saveLocalOnly();render();cloudApplying=false;if(addedDualSubtasks)queueCloudSave()}cloudState='online';cloudError='';refreshCloudUi()},error=>{cloudState='error';cloudError=error?.message||tr('Could not connect to cloud sync.');refreshCloudUi()});refreshCloudUi()}catch(error){cloudApplying=false;cloudReady=false;cloudState='error';cloudError=error?.message||tr('Could not connect to cloud sync.');refreshCloudUi()}}
-function initCloudSync(){if(!firebaseConfigured){cloudState='notConfigured';refreshCloudUi();return}if(typeof firebase==='undefined'||!firebase.initializeApp){cloudState='error';cloudError=tr('Firebase libraries could not be loaded.');refreshCloudUi();return}try{if(!firebase.apps.length)firebase.initializeApp(FIREBASE_CONFIG);cloudAuth=firebase.auth();cloudDb=firebase.firestore();cloudAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});cloudAuth.onAuthStateChanged(user=>{if(user)loadCloudForUser(user);else{if(cloudUnsubscribe){cloudUnsubscribe();cloudUnsubscribe=null}cloudUser=null;cloudDocRef=null;cloudReady=false;cloudState='signedOut';cloudError='';refreshCloudUi()}})}catch(error){cloudState='error';cloudError=error?.message||tr('Could not connect to cloud sync.');refreshCloudUi()}}
+function refreshCloudUi(){const status=$('#cloudStatusLabel');if(status){status.textContent=cloudStateText();status.classList.toggle('online',cloudState==='online');status.classList.toggle('pending',cloudState==='saving');status.classList.toggle('offline',cloudState==='offline'||cloudState==='error')}const signIn=$('#cloudSignIn'),signOut=$('#cloudSignOut');if(signIn)signIn.disabled=!firebaseConfigured||!!cloudUser||cloudState==='connecting'||cloudState==='loading';if(signOut)signOut.hidden=!cloudUser;const account=$('#cloudAccountText');if(account){account.textContent=cloudUser?tr('Signed in as')+' '+(cloudUser.email||'Google account'):firebaseConfigured?tr('Choose your school Google account and use it on your other devices.'):tr('Finish Firebase setup to enable cloud syncing.');if(cloudError)account.textContent+=' · '+cloudError}}
+function queueCloudSave(delay=650){if(!cloudUser||!cloudReady||!cloudDocRef||cloudApplying||!cloudDirty)return;if(cloudSaveTimer)clearTimeout(cloudSaveTimer);cloudSaveTimer=setTimeout(()=>{cloudSaveTimer=null;flushCloudSave()},Math.max(0,delay))}
+async function flushCloudSave(){
+ if(!cloudUser||!cloudReady||!cloudDocRef||cloudApplying||!cloudDirty)return;
+ if(cloudWriteInFlight)return;
+ if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null}
+ const targetUser=cloudUser,version=cloudChangeVersion,snapshot=JSON.stringify(data),ref=cloudDocRef;
+ cloudWriteInFlight=true;cloudState='saving';cloudError='';refreshCloudUi();
+ try{
+  await ref.set({data:JSON.parse(snapshot),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+  if(!cloudUser||cloudUser.uid!==targetUser.uid)return;
+  if(version===cloudChangeVersion){cloudDirty=false;localStorage.removeItem(CLOUD_PENDING_KEY);cloudState='online';cloudError=''}
+  else{cloudDirty=true;cloudState='saving'}
+  refreshCloudUi();
+ }catch(error){
+  if(cloudUser&&cloudUser.uid===targetUser.uid){cloudDirty=true;cloudState=navigator.onLine?'error':'offline';cloudError=error?.message||tr('Could not connect to cloud sync.');refreshCloudUi()}
+ }finally{
+  cloudWriteInFlight=false;
+  if(cloudDirty&&cloudUser&&cloudReady)queueCloudSave(navigator.onLine?900:5000);
+ }
+}
+async function loadCloudForUser(user){
+ if(cloudUnsubscribe){cloudUnsubscribe();cloudUnsubscribe=null}
+ cloudReady=false;cloudUser=user;cloudDocRef=null;cloudState='loading';cloudError='';refreshCloudUi();
+ try{
+  const ref=cloudDb.collection('users').doc(user.uid).collection('studyflow').doc('data');cloudDocRef=ref;
+  const snapshot=await ref.get();if(!cloudUser||cloudUser.uid!==user.uid)return;
+  let dualSubtasksAdded=false;
+  const localPending=localStorage.getItem(CLOUD_PENDING_KEY)==='1';
+  const localChangedAt=Number(localStorage.getItem(LOCAL_CHANGED_KEY)||0);
+  const remoteDoc=snapshot.exists?snapshot.data():null;
+  const remoteChangedAt=remoteDoc?.updatedAt?.toMillis?.()||0;
+  const keepNewerLocal=localPending&&localChangedAt>remoteChangedAt;
+  if(snapshot.exists&&!keepNewerLocal){
+   const remote=normalizeCloudData(remoteDoc?.data);if(!remote)throw new Error('The saved cloud data has an invalid format.');
+   cloudApplying=true;data=remote;dualSubtasksAdded=ensureDualSubtasks();saveLocalOnly();localStorage.setItem(LOCAL_CHANGED_KEY,String(remoteChangedAt||Date.now()));localStorage.removeItem(CLOUD_PENDING_KEY);cloudApplying=false;cloudDirty=false;render();
+  }else{
+   dualSubtasksAdded=ensureDualSubtasks();
+   if(!snapshot.exists||keepNewerLocal){
+    cloudDirty=true;cloudChangeVersion++;localStorage.setItem(CLOUD_PENDING_KEY,'1');
+    if(!localStorage.getItem(LOCAL_CHANGED_KEY))localStorage.setItem(LOCAL_CHANGED_KEY,String(Date.now()));
+   }
+  }
+  if(!cloudUser||cloudUser.uid!==user.uid)return;
+  cloudReady=true;cloudState=cloudDirty?'saving':'online';
+  if(cloudDirty||dualSubtasksAdded){cloudDirty=true;if(!localStorage.getItem(CLOUD_PENDING_KEY))localStorage.setItem(CLOUD_PENDING_KEY,'1');cloudChangeVersion++;queueCloudSave(100)}
+  cloudUnsubscribe=ref.onSnapshot(remoteSnapshot=>{
+   if(!remoteSnapshot.exists||remoteSnapshot.metadata?.hasPendingWrites)return;
+   const remote=normalizeCloudData(remoteSnapshot.data()?.data);if(!remote)return;
+   if(cloudDirty){queueCloudSave(150);return}
+   if(JSON.stringify(remote)!==JSON.stringify(data)){
+    cloudApplying=true;data=remote;const addedDualSubtasks=ensureDualSubtasks();saveLocalOnly();localStorage.setItem(LOCAL_CHANGED_KEY,String(remoteSnapshot.data()?.updatedAt?.toMillis?.()||Date.now()));render();cloudApplying=false;
+    if(addedDualSubtasks){cloudDirty=true;cloudChangeVersion++;localStorage.setItem(CLOUD_PENDING_KEY,'1');queueCloudSave(100)}
+   }
+   cloudState='online';cloudError='';refreshCloudUi();
+  },error=>{cloudState=navigator.onLine?'error':'offline';cloudError=error?.message||tr('Could not connect to cloud sync.');refreshCloudUi()});
+  refreshCloudUi();
+ }catch(error){cloudApplying=false;cloudReady=false;cloudState=navigator.onLine?'error':'offline';cloudError=error?.message||tr('Could not connect to cloud sync.');refreshCloudUi()}
+}
+function initCloudSync(){
+ if(!firebaseConfigured){cloudState='notConfigured';refreshCloudUi();return}
+ if(typeof firebase==='undefined'||!firebase.initializeApp){cloudState='error';cloudError=tr('Firebase libraries could not be loaded.');refreshCloudUi();return}
+ try{
+  if(!firebase.apps.length)firebase.initializeApp(FIREBASE_CONFIG);
+  cloudAuth=firebase.auth();cloudDb=firebase.firestore();
+  cloudAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
+  const startAuthListener=()=>cloudAuth.onAuthStateChanged(user=>{
+   if(user)loadCloudForUser(user);
+   else{if(cloudUnsubscribe){cloudUnsubscribe();cloudUnsubscribe=null}cloudUser=null;cloudDocRef=null;cloudReady=false;cloudDirty=false;cloudState='signedOut';cloudError='';refreshCloudUi()}
+  });
+  cloudDb.enablePersistence({synchronizeTabs:true}).then(()=>{cloudOfflinePersistence=true}).catch(error=>{
+   cloudOfflinePersistence=false;
+   if(error?.code!=='failed-precondition'&&error?.code!=='unimplemented')console.warn('StudyFlow offline cache unavailable:',error);
+  }).then(startAuthListener);
+ }catch(error){cloudState='error';cloudError=error?.message||tr('Could not connect to cloud sync.');refreshCloudUi()}
+}
 async function signInToCloud(){if(!cloudAuth||!firebaseConfigured)return;cloudState='connecting';cloudError='';refreshCloudUi();const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});try{await cloudAuth.signInWithPopup(provider)}catch(error){if(error?.code==='auth/popup-blocked'||error?.code==='auth/operation-not-supported-in-this-environment'){try{await cloudAuth.signInWithRedirect(provider);return}catch(redirectError){error=redirectError}}cloudState='error';cloudError=error?.message||tr('Could not connect to cloud sync.');refreshCloudUi()}}
 async function signOutOfCloud(){if(!cloudAuth)return;try{await cloudAuth.signOut();toast(tr('Signed out'))}catch(error){cloudState='error';cloudError=error?.message||tr('Could not connect to cloud sync.');refreshCloudUi()}}
 
 function saveLocalOnly(){localStorage.setItem(KEY,JSON.stringify(data))}
-function save(){saveLocalOnly();if(!cloudApplying)queueCloudSave()}function subject(id){return data.subjects.find(s=>s.id===id)}function fmt(date,opts={day:'numeric',month:'short'}){if(!date)return tr('No due date');return new Date(date+'T12:00:00').toLocaleDateString(language==='es'?'es-ES':language==='ca'?'ca-ES':'en-GB',opts)}function toast(t,reward=false){const el=$('#toast');el.textContent=t;el.classList.toggle('reward',reward);el.classList.add('show');if(toast._timer)clearTimeout(toast._timer);toast._timer=setTimeout(()=>{el.classList.remove('show','reward')},1900)}
+function save(){saveLocalOnly();if(!cloudApplying){cloudDirty=true;cloudChangeVersion++;localStorage.setItem(CLOUD_PENDING_KEY,'1');localStorage.setItem(LOCAL_CHANGED_KEY,String(Date.now()));queueCloudSave()}}function subject(id){return data.subjects.find(s=>s.id===id)}function fmt(date,opts={day:'numeric',month:'short'}){if(!date)return tr('No due date');return new Date(date+'T12:00:00').toLocaleDateString(language==='es'?'es-ES':language==='ca'?'ca-ES':'en-GB',opts)}function toast(t,reward=false){const el=$('#toast');el.textContent=t;el.classList.toggle('reward',reward);el.classList.add('show');if(toast._timer)clearTimeout(toast._timer);toast._timer=setTimeout(()=>{el.classList.remove('show','reward')},1900)}
 function setPage(p){page=p;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('#settingsBtn').classList.toggle('active',p==='settings');render()}
 function updateHeader(){const day=new Intl.DateTimeFormat(language==='es'?'es-ES':language==='ca'?'ca-ES':'en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(today);$('#eyebrow').textContent=day.toUpperCase();const heads={dashboard:['Good to see you 👋','Here’s what’s happening with your studies.'],tasks:['Assignments','Keep track of everything you need to get done.'],subjects:['Your subjects','See how you’re progressing in each subject.'],calendar:['Calendar','Your exams and deadlines, all in one place.'],exams:['Exams','Review your upcoming exams.'],settings:['Settings','Manage your StudyFlow preferences.']};$('#pagetitle').textContent=tr(heads[page][0]);$('#pagesub').textContent=tr(heads[page][1]);$('#addBtn').classList.toggle('hidden',page==='subjects'||page==='settings'||page==='exams');$('#addBtn').textContent=page==='calendar'?'＋ Add event':'＋ Add task'}
 function safeExternalUrl(value){const url=String(value||'').trim();return /^https?:\/\/[^\s\"'<>]+$/i.test(url)?url:''}
@@ -819,10 +891,10 @@ function settingsPage(){const theme=document.documentElement.dataset.theme||'lig
 <div class="settings-note">${cloudUser?tr('Synced across devices')+'.':tr('Saved on this device')+'.'}<br>Saved locally: ${data.subjects.length} subjects · ${data.tasks.filter(t=>t.type!=='exam').length} assignments · ${data.tasks.filter(t=>t.type==='exam').length} exams.</div>
 </div></div>
 <div class="card settings-card"><div class="cardtitle">${tr('Cloud sync')}</div><div class="settings-group">
-<div class="setting-row"><div class="setting-copy"><div class="setting-label">${tr('Use StudyFlow on multiple devices')}</div><div class="setting-help">${tr('Sign in with the same Google account on each device.')}</div></div><div class="settings-actions"><span class="cloud-chip" id="cloudStatusLabel">${cloudStateText()}</span><button class="btn primary" id="cloudSignIn" type="button" ${(!firebaseConfigured||cloudUser||cloudState==='connecting'||cloudState==='loading')?'disabled':''}>${tr('Connect with Google')}</button><button class="btn" id="cloudSignOut" type="button" ${cloudUser?'':'hidden'}>${tr('Sign out')}</button></div></div>
+<div class="setting-row"><div class="setting-copy"><div class="setting-label">${tr('Use StudyFlow on multiple devices')}</div><div class="setting-help">${tr('Sign in once on each device. StudyFlow saves changes automatically and loads the latest synced version when you open it elsewhere.')}</div></div><div class="settings-actions"><span class="cloud-chip" id="cloudStatusLabel">${cloudStateText()}</span><button class="btn primary" id="cloudSignIn" type="button" ${(!firebaseConfigured||cloudUser||cloudState==='connecting'||cloudState==='loading')?'disabled':''}>${tr('Connect with Google')}</button><button class="btn" id="cloudSignOut" type="button" ${cloudUser?'':'hidden'}>${tr('Sign out')}</button></div></div>
 <div class="settings-note" id="cloudAccountText">${cloudUser?tr('Signed in as')+' '+esc(cloudUser.email||'Google account'):firebaseConfigured?tr('Choose your school Google account and use it on your other devices.'):tr('Finish Firebase setup to enable cloud syncing.')}${cloudError?'<br>'+esc(cloudError):''}</div>
 </div></div></div>`;}
-function cloudStateText(){const labels={notConfigured:'Not configured',signedOut:'Not connected',connecting:'Connecting',loading:'Loading cloud data',online:'Synced',saving:'Saving',error:'Sync error'};return tr(labels[cloudState]||'Not connected')}
+function cloudStateText(){const labels={notConfigured:'Not configured',signedOut:'Not connected',connecting:'Connecting',loading:'Loading cloud data',online:'Synced',saving:'Saving',offline:'Offline · waiting to sync',error:'Sync error'};return tr(labels[cloudState]||'Not connected')}
 function render(){updateHeader();const renderer=({dashboard,tasks:tasksPage,subjects:subjectsPage,calendar:calendarPage,exams:examsPage,settings:settingsPage}[page])||dashboard;const markup=renderer();$('#view').innerHTML=page==='tasks'?markup:translateMarkup(markup);if(page==='tasks')applyFilters();applyStaticTranslations();decorateCustomSelects(document);}
 function applyStaticTranslations(){document.querySelectorAll('#nav button').forEach(b=>{let key=b.dataset.page==='dashboard'?'Overview':b.dataset.page==='tasks'?'Assignments':b.dataset.page==='subjects'?'Subjects':'Calendar';b.querySelector('.ico').nextSibling.textContent=' '+tr(key);b.classList.toggle('active',b.dataset.page===page)});$('.navlabel').textContent=tr('WORKSPACE');$('#settingsNavText').textContent=tr('Settings');$('#settingsBtn').title=tr('Settings');$('#settingsBtn').classList.toggle('active',page==='settings');document.querySelectorAll('#mobileNav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===(page==='exams'?'dashboard':page)));const mobileSettings=$('#mobileNav [data-mobile-settings]');if(mobileSettings)mobileSettings.classList.toggle('active',page==='settings');document.querySelectorAll('#mobileNav [data-page]').forEach(b=>{const key=b.dataset.page==='dashboard'?'Overview':b.dataset.page==='tasks'?'Tasks':b.dataset.page==='subjects'?'Subjects':'Calendar';const label=b.querySelector('.mobile-nav-label');if(label)label.textContent=tr(key)});if(mobileSettings)mobileSettings.querySelector('.mobile-nav-label').textContent=tr('Settings');$('#modalTitle').textContent=tr($('#modalTitle').textContent);$('#eventModalTitle').textContent=tr($('#eventModalTitle').textContent);document.querySelectorAll('.formrow label').forEach(el=>el.textContent=tr(el.textContent));$('#cancelBtn').textContent=tr('Cancel');$('#cancelEventBtn').textContent=tr('Cancel');$('#taskform button[type=submit]').textContent=tr('Save task');$('#eventform button[type=submit]').textContent=tr('Save event');$('#deleteEventBtn').textContent=tr('Delete event');$('#taskdescription').placeholder=tr('Add instructions, context or a checklist...');$('#taskurl').placeholder='https://...';$('#tasksubjectHelp').textContent=tr($('#tasktype').value==='personal'?'Personal tasks do not need a school subject.':'Choose a subject, or use Personal for something outside school.');document.querySelectorAll('#eventform input').forEach(el=>{if(el.id==='eventtitle')el.placeholder=tr('e.g. Trip to Madrid')});$('#tasktype').options[0].text=tr('Homework');$('#tasktype').options[1].text=tr('Exam');$('#tasktype').options[2].text=tr('Delivery');$('#tasktype').options[3].text=tr('Volunteer');$('#addBtn').textContent=tr(page==='calendar'?'＋ Add event':'＋ Add task');}
 function applyFilters(){
@@ -909,5 +981,11 @@ $('#view').addEventListener('change',e=>{
  if(e.target.id==='settingWeek'){localStorage.setItem(WEEK_START,e.target.value);render();toast(tr('Preferences saved'))}
  if(e.target.id==='settingHome'){localStorage.setItem(HOME_PAGE,e.target.value);toast(tr('Preferences saved'))}
  if(e.target.id==='backupFile'&&e.target.files?.[0])importBackup(e.target.files[0])
-});let savedTheme=localStorage.getItem(THEME)||'light';applyTheme(savedTheme,false);document.documentElement.lang=language;render();initCloudSync();
+});let savedTheme=localStorage.getItem(THEME)||'light';applyTheme(savedTheme,false);document.documentElement.lang=language;render();window.addEventListener('online',()=>{if(cloudDirty&&cloudUser&&cloudReady){cloudState='saving';cloudError='';refreshCloudUi();queueCloudSave(0)}});
+window.addEventListener('offline',()=>{if(cloudUser&&cloudDirty){cloudState='offline';refreshCloudUi()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&cloudDirty)flushCloudSave()});
+window.addEventListener('pagehide',()=>{if(cloudDirty)flushCloudSave()});
+window.addEventListener('beforeunload',()=>{if(cloudDirty)flushCloudSave()});
+setInterval(()=>{if(cloudDirty&&cloudUser&&cloudReady&&!cloudSaveTimer&&!cloudWriteInFlight)flushCloudSave()},15000);
+initCloudSync();
 </script></body></html>
