@@ -543,6 +543,9 @@ Object.assign(translations.ca,{'Double-click a date to add an all-day event.':'F
 Object.assign(translations.en,{'Subtasks':'Subtasks','Add subtask':'Add subtask','New subtask...':'New subtask...','Subtask due date':'Subtask due date','Complete subtask':'Complete subtask','completed':'completed','Subtask added':'Subtask added','Subtask completed!':'Subtask completed!'});
 Object.assign(translations.es,{'Subtasks':'Subtareas','Add subtask':'Añadir subtarea','New subtask...':'Nueva subtarea...','Subtask due date':'Fecha de entrega de la subtarea','Complete subtask':'Completar subtarea','completed':'completadas','Subtask added':'Subtarea añadida','Subtask completed!':'¡Subtarea completada!'});
 Object.assign(translations.ca,{'Subtasks':'Subtasques','Add subtask':'Afegir subtasca','New subtask...':'Nova subtasca...','Subtask due date':'Data de lliurament de la subtasca','Complete subtask':'Completar subtasca','completed':'completades','Subtask added':'Subtasca afegida','Subtask completed!':'Subtasca completada!'});
+Object.assign(translations.en,{'Offline · waiting to sync':'Offline · waiting to sync','Sign in once on each device. StudyFlow saves changes automatically and loads the latest synced version when you open it elsewhere.':'Sign in once on each device. StudyFlow saves changes automatically and loads the latest synced version when you open it elsewhere.'});
+Object.assign(translations.es,{'Offline · waiting to sync':'Sin conexión · pendiente de sincronizar','Sign in once on each device. StudyFlow saves changes automatically and loads the latest synced version when you open it elsewhere.':'Inicia sesión una vez en cada dispositivo. StudyFlow guarda los cambios automáticamente y carga la última versión sincronizada cuando lo abres en otro dispositivo.'});
+Object.assign(translations.ca,{'Offline · waiting to sync':'Sense connexió · pendent de sincronitzar','Sign in once on each device. StudyFlow saves changes automatically and loads the latest synced version when you open it elsewhere.':'Inicia sessió una vegada a cada dispositiu. StudyFlow desa els canvis automàticament i carrega la darrera versió sincronitzada quan l’obres en un altre dispositiu.'});
 function tr(value){return translations[language]?.[value]||value}
 function applyTheme(theme,persist=true){const next=theme==='dark'?'dark':'light';document.documentElement.setAttribute('data-theme',next);document.body.setAttribute('data-theme',next);document.documentElement.style.colorScheme=next;document.body.style.colorScheme=next;if(persist)localStorage.setItem(THEME,next);}
 function translateMarkup(html){const template=document.createElement('template');template.innerHTML=html;const walker=document.createTreeWalker(template.content,NodeFilter.SHOW_TEXT);const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);const dict=translations[language]||{};for(const node of nodes){let value=node.nodeValue;for(const [a,b] of Object.entries(dict)){if(a&&a!==b)value=value.split(a).join(b)}node.nodeValue=value}return template.innerHTML;}
@@ -684,7 +687,7 @@ async function flushCloudSave(){
   if(cloudUser&&cloudUser.uid===targetUser.uid){cloudDirty=true;cloudState=navigator.onLine?'error':'offline';cloudError=error?.message||tr('Could not connect to cloud sync.');refreshCloudUi()}
  }finally{
   cloudWriteInFlight=false;
-  if(cloudDirty&&cloudUser&&cloudReady)queueCloudSave(navigator.onLine?900:5000);
+  if(cloudDirty&&cloudUser&&cloudReady)queueCloudSave(navigator.onLine?5000:15000);
  }
 }
 async function loadCloudForUser(user){
@@ -736,10 +739,10 @@ function initCloudSync(){
    if(user)loadCloudForUser(user);
    else{if(cloudUnsubscribe){cloudUnsubscribe();cloudUnsubscribe=null}cloudUser=null;cloudDocRef=null;cloudReady=false;cloudDirty=false;cloudState='signedOut';cloudError='';refreshCloudUi()}
   });
-  cloudDb.enablePersistence({synchronizeTabs:true}).then(()=>{cloudOfflinePersistence=true}).catch(error=>{
+  Promise.resolve(cloudAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)).catch(error=>console.warn('StudyFlow session persistence unavailable:',error)).then(()=>cloudDb.enablePersistence({synchronizeTabs:true}).then(()=>{cloudOfflinePersistence=true}).catch(error=>{
    cloudOfflinePersistence=false;
    if(error?.code!=='failed-precondition'&&error?.code!=='unimplemented')console.warn('StudyFlow offline cache unavailable:',error);
-  }).then(startAuthListener);
+  })).then(startAuthListener);
  }catch(error){cloudState='error';cloudError=error?.message||tr('Could not connect to cloud sync.');refreshCloudUi()}
 }
 async function signInToCloud(){if(!cloudAuth||!firebaseConfigured)return;cloudState='connecting';cloudError='';refreshCloudUi();const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});try{await cloudAuth.signInWithPopup(provider)}catch(error){if(error?.code==='auth/popup-blocked'||error?.code==='auth/operation-not-supported-in-this-environment'){try{await cloudAuth.signInWithRedirect(provider);return}catch(redirectError){error=redirectError}}cloudState='error';cloudError=error?.message||tr('Could not connect to cloud sync.');refreshCloudUi()}}
@@ -981,8 +984,8 @@ $('#view').addEventListener('change',e=>{
  if(e.target.id==='settingWeek'){localStorage.setItem(WEEK_START,e.target.value);render();toast(tr('Preferences saved'))}
  if(e.target.id==='settingHome'){localStorage.setItem(HOME_PAGE,e.target.value);toast(tr('Preferences saved'))}
  if(e.target.id==='backupFile'&&e.target.files?.[0])importBackup(e.target.files[0])
-});let savedTheme=localStorage.getItem(THEME)||'light';applyTheme(savedTheme,false);document.documentElement.lang=language;render();window.addEventListener('online',()=>{if(cloudDirty&&cloudUser&&cloudReady){cloudState='saving';cloudError='';refreshCloudUi();queueCloudSave(0)}});
-window.addEventListener('offline',()=>{if(cloudUser&&cloudDirty){cloudState='offline';refreshCloudUi()}});
+});let savedTheme=localStorage.getItem(THEME)||'light';applyTheme(savedTheme,false);document.documentElement.lang=language;render();window.addEventListener('online',()=>{if(cloudUser){if(cloudDirty&&cloudReady){cloudState='saving';cloudError='';refreshCloudUi();queueCloudSave(0)}else{cloudState=cloudReady?'online':'loading';refreshCloudUi()}}});
+window.addEventListener('offline',()=>{if(cloudUser){cloudState='offline';refreshCloudUi()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&cloudDirty)flushCloudSave()});
 window.addEventListener('pagehide',()=>{if(cloudDirty)flushCloudSave()});
 window.addEventListener('beforeunload',()=>{if(cloudDirty)flushCloudSave()});
